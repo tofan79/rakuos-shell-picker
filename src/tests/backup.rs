@@ -569,22 +569,119 @@ fn symlinks_survive_a_round_trip() {
     );
 }
 
-/// Copies the real user config. Ignored so `cargo test` never touches it by
-/// accident; run with `cargo test -- --include-ignored`.
+/// A whole Noctalia setup, built in a scratch home, backed up, verified and
+/// restored.
+///
+/// This is the hermetic twin of
+/// [`the_real_noctalia_setup_backs_up_and_verifies`] below, and the one that runs
+/// everywhere, CI included. It has the same shape as a real setup — a config
+/// tree of more than a hundred files, a state tree, single files (the launcher
+/// entry and the ghostty config) and a shared GTK directory — without reading
+/// anybody's actual `$HOME`.
+#[test]
+fn a_whole_noctalia_setup_backs_up_verifies_and_restores() {
+    use crate::compositor::hyprland::shells::noctalia::SHELL as NOCTALIA;
+
+    let root = sandbox("whole-noctalia");
+    let home = root.join("home");
+    let mut expected = 0usize;
+
+    for dir in 0..12 {
+        for file in 0..10 {
+            write(
+                &home.join(format!(".config/noctalia/section-{dir}/file-{file}.json")),
+                &format!("{{\"dir\":{dir},\"file\":{file}}}"),
+            );
+            expected += 1;
+        }
+    }
+    for n in 0..10 {
+        write(
+            &home.join(format!(".local/state/noctalia/state-{n}.json")),
+            &format!("{{\"n\":{n}}}"),
+        );
+        expected += 1;
+    }
+    let launcher = ".local/share/applications/dev.noctalia.Noctalia.desktop";
+    let singles = [
+        (launcher, "[Desktop Entry]\nName=Noctalia\nExec=noctalia\n"),
+        (".config/ghostty/config", "font-size = 12\n"),
+        (".config/gtk-3.0/settings.ini", "[Settings]\n"),
+        (".config/hypr/hyprland.lua", "-- user config\n"),
+    ];
+    for (relative, body) in singles {
+        write(&home.join(relative), body);
+        expected += 1;
+    }
+
+    let sources =
+        crate::switch::backup_sources(&home, &crate::compositor::HYPRLAND, Some(&NOCTALIA));
+    let backup = Backup::create(&root.join("backups"), "whole-noctalia", &sources, &home)
+        .expect("a realistic setup must back up");
+
+    assert_eq!(backup.file_count(), expected, "every file must be copied");
+    for key in [
+        ".config/noctalia",
+        ".local/state/noctalia",
+        launcher,
+        ".config/ghostty/config",
+        ".config/gtk-3.0",
+        ".config/hypr",
+    ] {
+        assert!(
+            backup.manifest.trees.contains_key(key),
+            "{key} should have been copied: {:?}",
+            backup.manifest.trees.keys().collect::<Vec<_>>()
+        );
+    }
+    // Declared but never created: recorded as absent, not silently dropped.
+    for key in [".config/qt5ct", ".config/qt6ct", ".config/gtk-4.0"] {
+        assert!(
+            backup.manifest.absent.iter().any(|a| a == key),
+            "{key} should be recorded absent: {:?}",
+            backup.manifest.absent
+        );
+    }
+    backup.verify().expect("the copy must read back clean");
+
+    // Damage two different kinds of path, then put them back.
+    write(&home.join(launcher), "clobbered");
+    fs::remove_dir_all(home.join(".config/noctalia/section-3")).unwrap();
+    backup.restore(&home).expect("restore must succeed");
+    assert_eq!(
+        fs::read_to_string(home.join(launcher)).unwrap(),
+        "[Desktop Entry]\nName=Noctalia\nExec=noctalia\n"
+    );
+    assert_eq!(
+        fs::read_to_string(home.join(".config/noctalia/section-3/file-7.json")).unwrap(),
+        "{\"dir\":3,\"file\":7}"
+    );
+}
+
+/// Reads the real user config and copies it into a scratch directory. Ignored so
+/// `cargo test` stays hermetic; run with `cargo test -- --include-ignored`.
+///
+/// Nothing under the real `$HOME` is written: the source is only read, and the
+/// copy goes to a per-process directory in the system temp dir, removed at the
+/// end. The hermetic twin above covers the same code on every run; this is the
+/// one that checks it against a desktop somebody actually uses.
 ///
 /// This is the test that found the single-file bug: every unit test here used
 /// a directory as its source, and Noctalia's launcher is a file, so nothing
-/// covered it until this ran against an actual desktop..
+/// covered it until this ran against an actual desktop.
 ///
 /// Restoring is deliberately not part of this: writing over a live desktop
 /// is not something a test should do, even into its own backup.
 #[test]
-#[ignore = "copies the real user config"]
+#[ignore = "reads the real user config (read-only); copies it into a temp dir"]
 fn the_real_noctalia_setup_backs_up_and_verifies() {
     use crate::compositor::hyprland::shells::noctalia::SHELL as NOCTALIA;
 
     let home = PathBuf::from(std::env::var_os("HOME").expect("HOME"));
-    let dest = std::env::temp_dir().join("rakuos-shell-picker-live-backup");
+    let dest = std::env::temp_dir().join(format!(
+        "rakuos-shell-picker-live-backup-{}",
+        std::process::id()
+    ));
     let _ = fs::remove_dir_all(&dest);
 
     let sources =

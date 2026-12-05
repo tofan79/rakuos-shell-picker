@@ -94,6 +94,43 @@ window.picker {
   font-weight: 700;
 }
 
+/* The last switch to this shell failed. Red, per docs/UI.md. A running shell
+   keeps its green: it is up, whatever the last attempt did. */
+.card.failed {
+  border-color: alpha(#f38ba8, 0.40);
+}
+
+/* A failed shell that is also not installed (a failed install) is the one card
+   the user most needs to see, so it is not held back like the others. */
+.card.failed:not(:disabled) {
+  opacity: 0.9;
+}
+
+.card.failed:hover {
+  background-color: alpha(#f38ba8, 0.10);
+}
+
+.card.running.failed {
+  border-color: alpha(#a6e3a1, 0.40);
+}
+
+/* "Active: ..." above the grid, and the button that checks again. */
+.status-line {
+  color: #8b8494;
+  font-size: 0.82em;
+}
+
+.refresh-button {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  color: #8b8494;
+}
+
+.refresh-button:hover {
+  color: #cfc9d6;
+}
+
 /* Compositor that is not the running one. Still readable, still clickable so
    the refusal can be seen, but visually held back. */
 .tab-blocked {

@@ -67,8 +67,11 @@ Isi:
   log sebagai `ERROR`, jadi percobaan yang berhenti sebelum langkah pertama pun
   meninggalkan jejak.
 - Format: RFC 3339 UTC + level + pesan.
-- Setiap baris operasi diberi `op=<id>` supaya bisa dikorelasikan dengan log
-  gagal dan panel UI.
+- Setiap switch ditandai `switch begin op=<id> ...` dan `switch end op=<id>
+  result=ok|refused|failed`, dan `<id>` yang sama adalah baris pertama di panel
+  (`operation <id>`) serta nama operasi di log gagal. Untuk switch yang gagal,
+  baris `switch end` juga memuat `stage=` dan `log=`. Id itu delapan digit hex
+  acak per operasi (`failure_log::new_operation_id`).
 
 ## 2. Panel log di UI
 
@@ -92,25 +95,37 @@ log aplikasi.
 
 ## 3. Log gagal
 
-> **Status: belum diimplementasikan.** Saluran yang berjalan sekarang baru 1 dan
-> 2. Bagian ini adalah spesifikasi tujuannya, dan tiap barisnya tercatat sebagai
-> G3–G8 di [FEATURES.md](FEATURES.md).
+> **Status: diimplementasikan** (G3–G8 di [FEATURES.md](FEATURES.md)). Kodenya
+> `src/failure_log.rs`, dipanggil dari `switch::everything` lewat
+> `switch::conclude`, jadi jendela dan `--switch` memakai jalur yang sama.
 
 ```
-~/.local/state/rakuos-shell-picker/logs/<shell-id>/<timestamp>.log   mode 0600
+<state>/logs/<shell-id>/<timestamp>.log    mode 0600, direktori 0700
+<state>/logs/<shell-id>/<timestamp>.toml   mode 0600, metadata
 ```
 
+`<state>` adalah `session::State::state_dir()`, yaitu
+`$XDG_STATE_HOME/rakuos/shell-picker` atau `~/.local/state/rakuos/shell-picker`.
 Contoh:
 
 ```
-~/.local/state/rakuos-shell-picker/logs/dms/20261002T183102Z.log
+~/.local/state/rakuos/shell-picker/logs/dms/20261002T183102Z.log
+~/.local/state/rakuos/shell-picker/logs/dms/20261002T183102Z.toml
 ```
 
-- Timestamp format `YYYYMMDDTHHMMSSZ` (aman untuk nama file).
+- Timestamp format `YYYYMMDDTHHMMSSZ` (aman untuk nama file). Dua kegagalan
+  dalam satu detik tidak saling menimpa: yang kedua bernama
+  `20261002T183102Z_02.log`, dan seterusnya. Sufiksnya dua digit supaya urutan
+  nama sama dengan urutan waktu.
 - Mode `0600` — isi log bisa menyebut path konfigurasi, dan konfigurasi shell
   kadang memuat token.
 - **Hanya ditulis saat gagal.** Switch sukses tidak pernah membuat file.
-- Rotasi: simpan 10 kegagalan terakhir per shell, lalu pangkas yang tertua.
+- `<shell-id>` adalah shell yang dituju switch.
+- Rotasi: simpan 10 kegagalan terakhir per shell, lalu pangkas yang tertua
+  beserta `.toml`-nya. Rotasi hanya menyentuh file yang namanya persis pola di
+  atas; file lain di direktori itu tidak pernah dihapus.
+- Pesan gagal di panel dan di terminal ditutup dengan `Details: <path>` (dengan
+  `~` untuk home) supaya user tahu file mana yang dibuka.
 
 Rotasi log boleh otomatis karena log itu artefak yang bisa digenerate ulang.
 Ini **berbeda** dari backup konfigurasi: penghapusan backup selalu butuh
@@ -125,8 +140,10 @@ compositor = "hyprland"
 started_at = "2026-10-02T18:31:02Z"
 finished_at = "2026-10-02T18:31:04Z"
 result = "failed"
-stage = "start"          # preflight | backup | stop | start | verify | state
+stage = "start"          # backup | install | plan | stage | stop | swap | theme | start | verify
 error = "exit status 1"
+from = "noctalia"        # shell yang ditinggalkan; tidak ada kalau tidak ada shell jalan
+version = "1.3.0"
 ```
 
 Isi file `.log`: output lengkap perintah yang gagal, stderr, dan jejak
@@ -143,17 +160,43 @@ log tetap murni teks.
 Yang boleh: nama path, nama executable, exit code, pesan error dari perkakas,
 timestamp, id operasi.
 
+### Cara aturan ini ditegakkan (G8)
+
+Semua baris log gagal lewat satu fungsi, `failure_log::clean`, sebelum disimpan:
+
+1. Karakter kontrol (termasuk escape warna ANSI dan `\r`) dibuang.
+2. Home user diganti `~`.
+3. Nilai setelah nama rahasia ditutup jadi `<redacted>`: `token`, `password`,
+   `passwd`, `secret`, `credential`, `api_key` / `api-key` / `apikey`,
+   `private_key`, dan `bearer`. Dikenali tanpa memandang huruf besar-kecil dan di
+   mana pun dalam kata (`API_TOKEN`, `passwords`), dengan pemisah `=` atau `:`,
+   termasuk bentuk JSON `"api_key": "..."`. Untuk `Authorization`, seluruh sisa
+   baris ditutup. Sebuah kata `token` tanpa nilai ("the token expired") dibiarkan.
+4. Satu baris dipotong di 500 karakter.
+5. Jejak dibatasi 500 baris: 50 baris pertama dan 450 terakhir, dengan penanda
+   jumlah baris yang dilewati. Keluaran installer bisa ribuan baris, dan alasan
+   gagalnya ada di ujung.
+
+Environment tidak pernah ditulis. Penyaring ini sengaja berlebihan: lebih baik
+menutup kata yang tidak rahasia daripada meloloskan yang rahasia. Ia **bukan**
+jaminan untuk isi config yang dicetak utuh oleh perkakas lain di tengah pesan
+erornya; pemotongan baris dan batas 500 baris hanya mengecilkan kemungkinannya.
+Karena itu file tetap `0600`.
+
 ## Jenis kegagalan yang dicatat
 
 | Jenis | Kirim log gagal? | Alasan |
 |---|---|---|
 | Guard ditolak (compositor beda) | tidak | bukan kegagalan, memang dicegah sejak awal |
 | Shell target belum terpasang | tidak | hanya ditolak user, bukan error sistem |
-| Backup gagal | **ya** | data berisiko, user harus tahu |
-| Stop gagal | **ya** | bisa menyisakan sesi setengah |
-| Start gagal | **ya** | ini yang paling sering terjadi |
-| Verifikasi gagal | **ya** | shell hidup tapi tidak berguna |
-| Tulis state gagal | **ya** | state jadi tidak konsisten |
+| Backup gagal | **ya** (`stage=backup`) | data berisiko, user harus tahu |
+| Install paket gagal, atau rencana install rusak | **ya** (`stage=install`) | sistem bisa setengah terpasang |
+| Prompt izin (polkit) ditutup user | tidak | jawaban user, bukan kerusakan; backup tetap utuh |
+| Plan / stage / swap / theme gagal | **ya** (`stage=<nama>`) | file di home sempat disentuh |
+| Stop gagal | **ya** (`stage=stop`) | bisa menyisakan sesi setengah |
+| Start gagal | **ya** (`stage=start`) | ini yang paling sering terjadi |
+| Verifikasi gagal | **ya** (`stage=verify`) | shell hidup tapi tidak berguna |
+| Tulis state gagal | **ya** | state jadi tidak konsisten. *Belum ada langkah ini di pipeline; `State::record_switch` belum dipanggil dari switch.* |
 
 Guard dan "belum terpasang" cukup ditulis ke log aplikasi, karena user sudah
 melihat langsung lewat badge di card-nya.
@@ -161,11 +204,13 @@ melihat langsung lewat badge di card-nya.
 ## Contoh isi log gagal
 
 ```
-=== rakuos-shell-picker 1.0.2 ===
+=== rakuos-shell-picker 1.3.0 ===
 operation : 7f3a1c2e
 shell     : dms
 compositor: hyprland
+from      : noctalia
 started   : 2026-10-02T18:31:02Z
+finished  : 2026-10-02T18:31:04Z
 
 [18:31:02] preflight  ok
 [18:31:02] backup     ok -> ~/.local/share/backups/rakuos-shell-picker/20261002-hyprland-noctalia

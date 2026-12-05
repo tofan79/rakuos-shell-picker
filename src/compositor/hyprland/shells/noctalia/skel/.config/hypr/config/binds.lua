@@ -58,9 +58,10 @@ hl.bind(M .. " + CTRL + T", function()
 end, { description = "Toggle floating + pinned" })
 
 -- ───────────────────────────────────────────
--- Layout Controls
+-- Layout & Animation Controls
 -- ───────────────────────────────────────────
 hl.bind(M .. " + ALT + W", hl.dsp.exec_cmd("noctalia msg panel-toggle mindset/hypr-layouts:panel"), { description = "Switch layout (panel)" })
+hl.bind(M .. " + ALT + A", hl.dsp.exec_cmd("noctalia msg panel-toggle mindset/hypr-animations:panel"), { description = "Switch animation (panel)" })
 -- Window Cycling
 hl.bind("ALT + Tab", hl.dsp.window.cycle_next({ tiled = true }), { description = "Cycle windows" })
 -- dwindle

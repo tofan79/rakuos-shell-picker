@@ -16,6 +16,9 @@ src/ui/                     widget — tidak tahu shell, tidak tahu compositor
   card.rs                   satu kartu shell
   logo.rs                   pemuatan SVG + kotak logo
   log.rs                    panel log
+  status.rs                 teks murni: label kartu, tooltip gagal, baris "Active: ..."
+  preview.rs                preview sebelum install / switch
+  dialog.rs                 dialog safety dan keputusan klik (fungsi murni)
 
 src/shells/                 satu file per shell — apa shell itu, di compositor mana pun
   mod.rs                    daftar semua identity (untuk test)
@@ -66,8 +69,36 @@ src/compositor/             satu folder per compositor
 
 src/shell.rs                tipe Identity + Port + Shell + InstallPlan +
                             UninstallPlan, dan cara memeriksa satu shell
-src/session.rs              state active/previous di XDG
+src/session.rs              state di XDG: active, previous, compositor, last_failure
+src/backup.rs               backup config yang diverifikasi (manifest, verify, restore)
+src/switch.rs               urutan satu switch: prepare, install, lalu apply;
+                            everything() membungkusnya dengan id operasi, log
+                            gagal, dan pencatatan state (conclude)
+src/failure_log.rs          log gagal per switch: ditulis, disamarkan, dirotasi
+src/logging.rs              log aplikasi
+src/clock.rs                format waktu tanpa dependency
+
+src/apply/                  apa yang dilakukan sebuah switch pada mesin, satu file
+                            per langkah (urutannya ada di docs/SWITCH-FLOW.md)
+  mod.rs                    tipe publik (Apply, Origin, Context), apply_with() yang
+                            menyusun langkah-langkah, dry_run, skel_for
+  plan.rs                   dari mana tiap path berasal; build di staging
+  stop.rs                   menghentikan shell lama (unit, pendamping, proses)
+  systemd.rs                mask, enable, .wants, daemon-reload untuk unit user
+  swap.rs                   pindahkan yang lama ke samping, pasang yang baru, dan
+                            kebalikannya (restore, discard)
+  clean.rs                  membersihkan hasil generate shell yang keluar
+  start.rs                  menjalankan shell baru, agen polkit
+  verify.rs                 memastikan shell baru benar-benar hidup (unit, proses,
+                            pemilik bus notifikasi)
+  rollback.rs               menghidupkan shell lama lagi; mengakhiri sesi
+  util.rs                   run, pids_of, signal, copy, present, measure
 ```
+
+Modul di `apply/` saling memanggil lewat `use super::*` dan berbagi nama dalam
+satu namespace (`pub(super)`), jadi memindahkan fungsi antar-file tidak
+mengubah satu baris pun pemanggilnya. Yang publik ke luar `apply` hanya yang
+di `mod.rs`.
 
 ## Kenapa shell dipecah dua
 

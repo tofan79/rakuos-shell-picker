@@ -186,3 +186,79 @@ fn an_unfinished_switch_survives_a_restart() {
 
     let _ = fs::remove_file(&path);
 }
+
+#[test]
+fn a_state_file_from_before_failures_and_compositors_still_loads() {
+    // Exactly what 1.3.0 wrote: no `compositor`, no `last_failure`.
+    let path = tmp_path("old-format");
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(&path, "active = \"noctalia\"\nprevious = \"dms\"\n").unwrap();
+
+    let state = State::from_path(&path).expect("an old state file must still parse");
+
+    assert_eq!(state.active.as_deref(), Some("noctalia"));
+    assert_eq!(state.previous.as_deref(), Some("dms"));
+    assert_eq!(state.compositor, None);
+    assert_eq!(state.last_failure, None);
+}
+
+#[test]
+fn a_success_records_the_compositor_and_forgets_a_failure() {
+    let mut state = State::default();
+    state.record_failure("dms", "start", None);
+    assert!(state.failure_of("dms").is_some());
+
+    state.record_success("hyprland", &DMS);
+
+    assert_eq!(state.active.as_deref(), Some("dms"));
+    assert_eq!(state.compositor.as_deref(), Some("hyprland"));
+    assert_eq!(
+        state.last_failure, None,
+        "a success clears the failure mark"
+    );
+}
+
+#[test]
+fn switching_to_the_recorded_shell_does_not_make_it_its_own_previous() {
+    let mut state = State::default();
+    state.record_success("hyprland", &NOCTALIA);
+    state.record_success("hyprland", &DMS);
+    state.record_success("hyprland", &DMS);
+
+    assert_eq!(state.active.as_deref(), Some("dms"));
+    assert_eq!(
+        state.previous.as_deref(),
+        Some("noctalia"),
+        "previous must still be the shell before the current one"
+    );
+}
+
+#[test]
+fn a_failure_leaves_the_active_shell_alone_and_is_found_by_shell() {
+    let mut state = State::default();
+    state.record_success("hyprland", &NOCTALIA);
+    state.record_failure("dms", "install", Some(PathBuf::from("/x/y.log")));
+
+    assert_eq!(state.active.as_deref(), Some("noctalia"));
+    let failure = state.failure_of("dms").expect("recorded for dms");
+    assert_eq!(failure.stage, "install");
+    assert_eq!(failure.log.as_deref(), Some(Path::new("/x/y.log")));
+    assert!(
+        state.failure_of("noctalia").is_none(),
+        "only the shell that failed"
+    );
+}
+
+#[test]
+fn a_failure_survives_a_restart() {
+    let path = tmp_path("failure-roundtrip");
+    let mut state = State::default();
+    state.record_success("hyprland", &NOCTALIA);
+    state.record_failure("dms", "start", Some(PathBuf::from("/x/y.log")));
+    state.save_to(&path).unwrap();
+
+    let back = State::from_path(&path).unwrap();
+
+    assert_eq!(back.compositor.as_deref(), Some("hyprland"));
+    assert_eq!(back.last_failure, state.last_failure);
+}

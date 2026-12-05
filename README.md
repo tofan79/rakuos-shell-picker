@@ -1,5 +1,7 @@
 # rakuos-shell-picker
 
+[![CI](https://github.com/tofan79/rakuos-shell-picker/actions/workflows/ci.yml/badge.svg)](https://github.com/tofan79/rakuos-shell-picker/actions/workflows/ci.yml)
+
 Pilih **desktop shell** (panel/widgets/status layer) yang berjalan di atas
 sebuah compositor. Compositor sendiri — **Hyprland atau Niri** — **tidak**
 berganti: selama window picker terbuka, compositor yang sedang jalan tetap
@@ -29,17 +31,23 @@ lengkap fitur beserta statusnya.
 ## Build & run
 
 ```bash
-# jalankan dari root repo
-cargo run -p rakuos-shell-picker   # atau: cargo run
+# jalankan dari root repo, di dalam sesi Wayland (Hyprland atau Niri)
+cargo run
 ```
 
-Butuh GTK 4.22 dan libadwaita 1.9 — logo dibaca langsung sebagai SVG, tidak ada
-aset PNG yang perlu dikonversi.
+Minimum **GTK 4.14** dan **libadwaita 1.6** (dikembangkan dan diuji di GTK 4.22
+dan libadwaita 1.9). Logo dibaca langsung sebagai SVG, tidak ada aset PNG yang
+perlu dikonversi. Tanpa display, aplikasi keluar dengan pesan yang menyebut
+penyebabnya.
 
 ```bash
-cargo test      # registry + session state
+cargo test                    # unit test, tanpa display
 cargo clippy --all-targets
+./scripts/build-test.sh       # build + test + clippy sekaligus
 ```
+
+Ketiganya juga dijalankan GitHub Actions di setiap push ke `main` dan setiap
+pull request (`.github/workflows/ci.yml`).
 
 ## Layout project
 
@@ -52,9 +60,13 @@ src/compositor/  satu folder per compositor
   niri/shells/       satu folder per shell (dms, noctalia, ambxst, inir), isinya skel/ dan Port-nya
 src/shell.rs     tipe Shell & cara memeriksa satu shell
 src/session.rs   state active/previous
+src/failure_log.rs  log gagal per switch (0600, dirotasi, disamarkan)
+src/tests/       semua unit test, satu file per modul yang diuji
 assets/          logo SVG shell
 data/            ikon aplikasi & desktop entry
 docs/            spesifikasi & rencana
+scripts/         cek environment, build-test, try-hyprland/try-niri
+.github/         CI (build, test, clippy, rustfmt) dan Dependabot
 ```
 
 Aturan singkat: **menambah shell tidak boleh menyentuh `ui/`**. Detailnya di
@@ -85,7 +97,8 @@ Sebelum mulai coding, cek environment:
 - Binary: `rakuos-shell-picker`
 - Window harus float + ukuran tetap agar tidak ikut tile: rule Hyprland ada di
   `~/.config/hypr/config/windowrules.lua`.
-- State: `~/.local/state/rakuos/shell-picker/state.toml`
+- State: `~/.local/state/rakuos/shell-picker/state.toml` (shell aktif, sebelumnya, compositor, dan switch terakhir yang gagal)
+- Log gagal: `~/.local/state/rakuos/shell-picker/logs/<shell>/<timestamp>.log` (hanya saat switch gagal; 10 terakhir per shell)
 
 ## Alur kerja
 

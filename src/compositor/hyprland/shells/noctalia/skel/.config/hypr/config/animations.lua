@@ -1,5 +1,8 @@
 -- Animation preset loader
-ANIMATION_PRESET = "bounce"
+-- Beberapa preset ported membaca hyde.config.anim.duration_scale. Hyprland
+-- tidak punya global `hyde`, jadi sediakan skala netral sebelum preset dimuat.
+hyde = hyde or { config = { anim = { duration_scale = 1 } } }
+ANIMATION_PRESET = "optimized"
 require("config.animations_presets." .. ANIMATION_PRESET)
 
 -- =========================================================

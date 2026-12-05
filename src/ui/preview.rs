@@ -264,9 +264,16 @@ mod tests {
         assert_eq!(
             registered,
             [
-            "ambxst", "caelestia", "dms", "end4pc", "impasto", "inir", "nandoroid",
-            "noctalia", "sekaipop"
-        ]
+                "ambxst",
+                "caelestia",
+                "dms",
+                "end4pc",
+                "impasto",
+                "inir",
+                "nandoroid",
+                "noctalia",
+                "sekaipop"
+            ]
         );
     }
 }

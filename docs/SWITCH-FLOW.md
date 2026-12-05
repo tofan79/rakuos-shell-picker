@@ -446,7 +446,7 @@ Yang dibersihkan adalah **milik DMS**:
 
 Symlink yang targetnya sudah hilang tetap terhitung sebagai entri: `.cache/dms/`
 dibuang tepat di atas `.cache/DankMaterialShell/`, jadi saat giliran link itu tiba
-yang ditunjuknya sudah tidak ada. Pemeriksaannya lewat `present()` di `apply.rs` —
+yang ditunjuknya sudah tidak ada. Pemeriksaannya lewat `present()` di `apply/util.rs` —
 `Path::exists()` mengikuti link dan akan membaca "tidak ada apa-apa" untuk link
 yang menggantung, sehingga entri itu diam-diam tertinggal di home.
 

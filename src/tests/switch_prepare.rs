@@ -233,11 +233,7 @@ fn a_packaged_shell_is_backed_up_even_though_it_is_not_installed_yet() {
         .manifest
         .trees
         .contains_key(".config/noctalia"));
-    assert!(!prepared
-        .backup
-        .manifest
-        .trees
-        .contains_key(".config/dms"));
+    assert!(!prepared.backup.manifest.trees.contains_key(".config/dms"));
     // Everything shared is accounted for: copied if it exists, recorded
     // absent if it does not. Neither may be silently missing, because that
     // is the difference between "was never there" and "was forgotten".
@@ -334,17 +330,24 @@ fn two_switches_in_a_row_do_not_collide() {
     );
 }
 
-/// Runs the real prepare() against the real config and the real backup
-/// directory. Ignored so `cargo test` never writes there by accident; run
-/// with `cargo test -- --include-ignored`.
+/// Runs the real prepare() against the real config. Ignored so `cargo test`
+/// stays hermetic; run with `cargo test -- --include-ignored`.
 ///
-/// It only copies. Nothing is installed, stopped or started, which is the
-/// whole point of where the order currently stops.
+/// It only copies, and only into a per-process scratch directory in the system
+/// temp dir — never into the user's real backup directory, which holds the
+/// recovery copies of real switches. Nothing is installed, stopped or started,
+/// which is the whole point of where the order currently stops.
+/// `a_packaged_shell_is_backed_up_even_though_it_is_not_installed_yet` is the
+/// hermetic twin that runs everywhere.
 #[test]
-#[ignore = "writes to the real backup directory"]
+#[ignore = "reads the real user config (read-only); backs it up into a temp dir"]
 fn a_real_switch_to_dms_stops_after_the_backup() {
     let home = PathBuf::from(std::env::var_os("HOME").expect("HOME"));
-    let backups = crate::session::State::backups_dir();
+    let backups = std::env::temp_dir().join(format!(
+        "rakuos-shell-picker-live-prepare-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&backups);
 
     let prepared = prepare(
         &crate::compositor::HYPRLAND,
@@ -371,6 +374,8 @@ fn a_real_switch_to_dms_stops_after_the_backup() {
         println!("  absent   {key}");
     }
     assert!(prepared.backup.verify().is_ok());
+
+    let _ = std::fs::remove_dir_all(&backups);
 }
 
 #[test]

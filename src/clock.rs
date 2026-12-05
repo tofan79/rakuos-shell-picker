@@ -122,6 +122,28 @@ pub fn rfc3339() -> String {
     )
 }
 
+/// `18:31:02`, for a line in a failure log.
+pub fn time_of_day() -> String {
+    time_of_day_of(&now())
+}
+
+fn time_of_day_of(t: &Utc) -> String {
+    format!("{:02}:{:02}:{:02}", t.hour, t.minute, t.second)
+}
+
+/// `20261002T183102Z`, for the name of a failure log. Sorts the same way it
+/// reads, and holds nothing a file name cannot.
+pub fn compact() -> String {
+    compact_of(&now())
+}
+
+fn compact_of(t: &Utc) -> String {
+    format!(
+        "{:04}{:02}{:02}T{:02}{:02}{:02}Z",
+        t.year, t.month, t.day, t.hour, t.minute, t.second
+    )
+}
+
 #[cfg(test)]
 #[path = "tests/clock.rs"]
 mod tests;

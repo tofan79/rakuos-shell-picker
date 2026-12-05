@@ -6,17 +6,18 @@ dipertahankan, bukan aturannya yang dilonggarkan.
 
 ## Yang tidak boleh pernah terjadi
 
-  1. **Batasi perubahan hanya pada konfigurasi yang berkaitan dengan shell.** Picker hanya boleh mengelola file/folder yang jelas berkaitan dengan shell target; aplikasi umum tidak boleh disentuh. Semua perubahan wajib dibackup, tanpa `rm`/`mv` tanpa backup, dan tidak boleh truncate.
+1. **Batasi perubahan hanya pada konfigurasi yang berkaitan dengan shell.** Picker hanya boleh mengelola file/folder yang jelas berkaitan dengan shell target; aplikasi umum tidak boleh disentuh. Semua perubahan wajib dibackup, tanpa `rm`/`mv` tanpa backup, dan tidak boleh truncate.
 2. **Tidak pernah me-restart atau mematikan compositor.** Compositor yang sedang
    menjalankan sesi user tetap jalan selama picker hidup. Kalau picker mati,
    compositor harus tetap hidup dan shell harus tetap bisa jalan ulang.
 3. **Tidak menyentuh compositor lain.** Konfigurasi sebuah compositor tidak boleh
    dibaca untuk ditulis oleh switch yang berjalan di compositor lain.
 
-   Aturan 3 sekarang tidak bisa dicapai dari aplikasi yang sedang berjalan:
-   hanya Hyprland yang terdaftar, jadi tidak ada tab milik compositor lain untuk
-   diklik. Aturannya tetap ada karena compositor berikutnya akan membutuhkannya,
-   dan tetap diuji lewat `compositor::fake` yang hanya ada di build test.
+   Hyprland dan Niri sama-sama terdaftar, jadi aturan ini bisa dicapai dari
+   aplikasi: user di Hyprland yang membuka tab Niri (atau sebaliknya) ditolak,
+   bukan dijalankan setengah jalan. Aturannya diuji dua arah, dan juga lewat
+   `compositor::fake` yang hanya ada di build test, supaya tetap berlaku untuk
+   compositor ketiga.
 4. **Tidak mengarang lokasi konfigurasi.** Kalau `config_dir` untuk sebuah shell
    belum diketahui, backend itu belum boleh jalan — bukan menebak
    `~/.config/<nama>`.
@@ -68,11 +69,11 @@ Envvar khusus compositor, yang paling bisa dipercaya:
 |---|---|---|
 | Hyprland | `HYPRLAND_INSTANCE_SIGNATURE` terisi | ya |
 | Niri | `NIRI_SOCKET` ada dan socket-nya bisa dibuka | ya |
-| Sway | `SWAYSOCK` | ya |
+| Sway | `SWAYSOCK` | ya (belum terdaftar, jadi belum dipakai) |
 
 Yang terdaftar sekarang Hyprland dan Niri, jadi `detect_with` hanya akan pernah
 menyebut salah satu dari keduanya atau tidak sama sekali. Sesi lain (misalnya
-Sway) tidak terdeteksi, dan seluruh klik ditolak dengan `RefuseUndetected`,
+Sway, walau penandanya ada di tabel) tidak terdeteksi, dan seluruh klik ditolak dengan `RefuseUndetected`,
 bukan menebak compositor mana yang sedang berjalan.
 
 Ditambah pemeriksaan dasar yang wajib lolos dulu: `WAYLAND_DISPLAY` dan
@@ -684,7 +685,14 @@ shell yang memang belum terpasang — keduanya sudah terlihat lewat badge di car
 - Ditulis secara atomik: tulis file sementara di direktori yang sama, lalu
   `rename`. `fs::write` langsung ke `state.toml` bisa meninggalkan file
   setengah tertulis kalau supply daya hilang di tengah jalan.
-- Isinya hanya id shell & compositor. **Tidak pernah** berisi isi konfigurasi.
+- Isinya hanya id shell & compositor, ditambah jejak kegagalan terakhir (id
+  shell, nama stage, path ke log gagal, waktu). **Tidak pernah** berisi isi
+  konfigurasi, dan tidak berisi pesan error: pesan lengkap ada di log gagal,
+  yang melewati penyamaran G8.
+- Ditulis oleh `switch::conclude` saat sebuah switch selesai: berhasil
+  (`active`, `previous`, `compositor`, hapus kegagalan) atau gagal yang layak
+  dicatat (`last_failure`; `active` tidak diubah). Guard yang menolak dan prompt
+  izin yang ditutup tidak mengubah state.
 - Rusak tidak boleh jadi kegagalan fatal: state yang tidak terbaca diperlakukan
   sebagai state kosong, dengan warning di log.
 

@@ -853,10 +853,18 @@ fn timestamp() -> String {
 #[path = "tests/switch_prepare.rs"]
 mod prepare_tests;
 
+#[cfg(test)]
+#[path = "tests/switch_failure_log.rs"]
+mod failure_log_tests;
+
 /// Where a whole switch reads and writes.
 pub struct Roots {
     pub home: std::path::PathBuf,
     pub backups_root: std::path::PathBuf,
+    /// Where failure logs go, `<state>/logs`. See [`crate::failure_log`].
+    pub logs_root: std::path::PathBuf,
+    /// The state file, `<state>/state.toml`. Updated when a switch concludes.
+    pub state_file: std::path::PathBuf,
 }
 
 /// How a whole switch ended.
@@ -873,6 +881,12 @@ pub enum Outcome {
 /// interesting part is the order: nothing is installed before the backup has been
 /// written and verified, and nothing is applied before the packages are there.
 /// Everything after that is [`crate::apply`]'s business, including rolling back.
+///
+/// Around that, this is where the three log channels meet. The operation gets an
+/// id that is the panel's first line and sits in the application log's `switch
+/// begin` and `switch end` lines. Every step is also remembered, and a failure
+/// the user has to act on is written out as a failure log: see
+/// [`crate::failure_log`] and [`conclude`]. A success writes nothing.
 pub fn everything(
     compositor: &'static dyn crate::compositor::Compositor,
     current: Option<&str>,
@@ -881,6 +895,126 @@ pub fn everything(
     roots: &Roots,
     log_out: bool,
     progress: &mut dyn FnMut(&str),
+) -> Outcome {
+    let mut operation = crate::failure_log::Operation::begin(
+        compositor.id(),
+        running.map(|s| s.id),
+        target.id,
+        &roots.home,
+    );
+    let id = operation.id().to_string();
+    crate::logging::info(&format!(
+        "switch begin op={id} from={} to={}",
+        running.map(|s| s.id).unwrap_or("none"),
+        target.id
+    ));
+    progress(&format!("operation {id}"));
+
+    let mut failed_at: Option<&'static str> = None;
+    let outcome = {
+        // Every step goes to the caller as before, and is remembered here too.
+        let mut tee = |line: &str| {
+            operation.note(line);
+            progress(line);
+        };
+        execute(
+            compositor,
+            current,
+            target,
+            running,
+            roots,
+            log_out,
+            &mut tee,
+            &mut failed_at,
+        )
+    };
+    conclude(&operation, outcome, failed_at, roots)
+}
+
+/// Close the operation: say how it ended in the application log, remember it in
+/// the state file and, for a failure the user can act on, write the failure log
+/// and point to it.
+///
+/// `failed_at` is `Some(stage)` only for failures that belong in a failure log. A
+/// refusal (wrong compositor, already running, nothing to install from) is the
+/// guard doing its job, and a dismissed permission prompt is the user's own
+/// answer; neither is a fault, so neither leaves a file or a mark in the state.
+/// A failure log that cannot be written never changes the outcome, it only costs
+/// the `Details:` pointer, and the state file is the same: if it cannot be
+/// written the switch still reports what happened, and the picker merely does
+/// not remember it.
+pub fn conclude(
+    operation: &crate::failure_log::Operation,
+    outcome: Outcome,
+    failed_at: Option<&'static str>,
+    roots: &Roots,
+) -> Outcome {
+    let id = operation.id();
+    match outcome {
+        Outcome::Done(line) => {
+            crate::logging::info(&format!("switch end   op={id} result=ok"));
+            if let Some(shell) = crate::shell::find(operation.shell()) {
+                remember(&roots.state_file, |state| {
+                    state.record_success(operation.compositor(), shell)
+                });
+            }
+            Outcome::Done(line)
+        }
+        Outcome::Failed(line) => {
+            let Some(stage) = failed_at else {
+                crate::logging::info(&format!("switch end   op={id} result=refused"));
+                return Outcome::Failed(line);
+            };
+            match operation.record(&roots.logs_root, stage, &line) {
+                Ok(path) => {
+                    let shown = crate::failure_log::display_path(&path, &roots.home);
+                    crate::logging::error(&format!(
+                        "switch end   op={id} result=failed stage={stage} log={shown}"
+                    ));
+                    remember(&roots.state_file, |state| {
+                        state.record_failure(operation.shell(), stage, Some(path.clone()))
+                    });
+                    Outcome::Failed(format!("{line} Details: {shown}"))
+                }
+                Err(err) => {
+                    crate::logging::warn(&format!(
+                        "op={id}: could not write the failure log: {err}"
+                    ));
+                    crate::logging::error(&format!(
+                        "switch end   op={id} result=failed stage={stage}"
+                    ));
+                    remember(&roots.state_file, |state| {
+                        state.record_failure(operation.shell(), stage, None)
+                    });
+                    Outcome::Failed(line)
+                }
+            }
+        }
+    }
+}
+
+/// Read the state file, change it, write it back. A state that cannot be saved
+/// is logged and dropped: nothing about the switch depends on it.
+fn remember(state_file: &Path, change: impl FnOnce(&mut crate::session::State)) {
+    let mut state = crate::session::State::from_path(state_file).unwrap_or_default();
+    change(&mut state);
+    if let Err(err) = state.save_to(state_file) {
+        crate::logging::warn(&format!("could not update the state file: {err:#}"));
+    }
+}
+
+/// The switch itself, without the bookkeeping. `failed_at` is set to the stage
+/// name for every failure that deserves a failure log.
+#[allow(clippy::too_many_arguments)]
+fn execute(
+    compositor: &'static dyn crate::compositor::Compositor,
+    current: Option<&str>,
+    target: &'static Shell,
+    running: Option<&'static Shell>,
+    roots: &Roots,
+    log_out: bool,
+    progress: &mut dyn FnMut(&str),
+    failed_at: &mut Option<&'static str>,
 ) -> Outcome {
     let home = roots.home.as_path();
     let backups_root = roots.backups_root.as_path();
@@ -899,7 +1033,14 @@ pub fn everything(
         backups_root,
     ) {
         Ok(prepared) => prepared,
-        Err(refusal) => return Outcome::Failed(refusal.message()),
+        Err(refusal) => {
+            // A backup that could not be taken is a fault with data at stake; every
+            // other refusal is the guard saying no.
+            if matches!(refusal, Refusal::BackupFailed { .. }) {
+                *failed_at = Some("backup");
+            }
+            return Outcome::Failed(refusal.message());
+        }
     };
 
     let count = prepared.backup.file_count();
@@ -947,6 +1088,7 @@ pub fn everything(
             ));
         }
         Some(Install::Malformed { package }) => {
+            *failed_at = Some("install");
             return Outcome::Failed(format!(
                 "the install plan for {package} names no packages, so nothing was installed. \\
                  This is a bug in the picker, not a problem with your machine. Your backup is still \\
@@ -958,6 +1100,7 @@ pub fn everything(
             status,
             output,
         }) => {
+            *failed_at = Some("install");
             return Outcome::Failed(format!(
                 "stage {stage} failed ({status}); later stages were not run. \
                  Your backup is still in place. rum said: {}",
@@ -991,15 +1134,18 @@ pub fn everything(
             step,
             detail,
             rolled_back,
-        } => Outcome::Failed(format!(
-            "{step}: {detail}. {}",
-            if rolled_back {
-                "Your previous configuration is back and the shell you were using has been \
-                 started again."
-            } else {
-                "Not everything could be undone on its own; the backup listed above is \
-                 intact and the log says what was left."
-            }
-        )),
+        } => {
+            *failed_at = Some(step);
+            Outcome::Failed(format!(
+                "{step}: {detail}. {}",
+                if rolled_back {
+                    "Your previous configuration is back and the shell you were using has been \
+                     started again."
+                } else {
+                    "Not everything could be undone on its own; the backup listed above is \
+                     intact and the log says what was left."
+                }
+            ))
+        }
     }
 }

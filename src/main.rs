@@ -142,6 +142,8 @@ fn switch(args: &[String]) -> ! {
     let roots = rakuos_shell_picker::switch::Roots {
         home,
         backups_root: session::State::backups_dir(),
+        logs_root: session::State::logs_dir(),
+        state_file: session::State::file(),
     };
 
     let opening = format!(

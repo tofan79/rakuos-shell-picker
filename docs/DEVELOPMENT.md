@@ -34,7 +34,7 @@ overlay rpmdb:       /var/lib/rakuos/rum-rpmdb
 
 `rpm -q` membaca base saja, jadi paket yang ada di overlay terlihat "tidak
 terpasang" padahal file-nya utuh di `/usr/bin` dan `/usr/lib64/pkgconfig`.
-Ini bukan rpmdb rusak dan bukan pencatatan yang hilang; transactasinya masih
+Ini bukan rpmdb rusak dan bukan pencatatan yang hilang; transaksinya masih
 ada, di tempat lain:
 
 ```
@@ -65,8 +65,8 @@ rpm -qf /usr/lib64/pkgconfig/gtk4.pc -> file is not owned by any package
 ```
 
 Jadi: file ada, catatannya ada, tapi di rpmdb yang berbeda. Yang tidak ada
-adalah paket yang hilang — overhaul image tidak destroying toolchain selama
-overlay masih menyimpan transactasinya.
+adalah paket yang hilang — overhaul image tidak merusak toolchain selama
+overlay masih menyimpan transaksinya.
 
 Yang **masih** tercatat dengan benar dan aman:
 
@@ -95,7 +95,7 @@ gdk-pixbuf2-2.44.6
    Lihat `docs/SAFETY.md` untuk versi lengkapnya.
 3. Kalau sebuah image baru tidak menyebut toolchain di dalamnya, toolchain itu
    hilang dari base image — tapi masih bisa dipulihkan dari overlay selama
-   transactasinya belum di-reset.
+   transaksinya belum di-reset.
 
 ## Yang terverifikasi sekarang
 
@@ -116,7 +116,8 @@ gdk-pixbuf2-2.44.6
 | git | 2.55.0 | version control |
 
 Minimum yang harus dipenuhi: **rustc ≥ 1.80**, **GTK ≥ 4.14** (dibutuhkan
-`gdk::Texture::from_file` untuk SVG), **libadwaita ≥ 1.4**.
+`gdk::Texture::from_file` untuk SVG), **libadwaita ≥ 1.6** (feature `v1_6` di
+`Cargo.toml`; mengubahnya berarti mengubah minimum ini juga).
 
 ## Build butuh apa
 
@@ -169,6 +170,52 @@ strings target/release/rakuos-shell-picker | grep -c two_switches_in_a_row   # 0
 ```
 
 Test baru = file baru di `src/tests/`, bukan blok baru di bawah file produksi.
+
+## CI
+
+`.github/workflows/ci.yml` jalan di setiap push ke `main` dan setiap pull
+request, di container `fedora:latest` (platform RakuOS, dan `gtk4-devel` serta
+`libadwaita-devel` ada di dnf). Dua job:
+
+| Job | Perintah |
+|---|---|
+| `test` | `cargo build --locked`, `cargo test --locked`, `cargo clippy --all-targets --locked -- -D warnings` |
+| `fmt` | `cargo fmt --all -- --check` |
+
+Agar merah di CI berarti sama dengan merah di mesinmu, jalankan hal yang sama
+sebelum push:
+
+```bash
+./scripts/build-test.sh && cargo fmt --all -- --check
+```
+
+`--locked` membuat CI gagal kalau `Cargo.lock` tidak sinkron dengan
+`Cargo.toml`, jadi commit `Cargo.lock` setiap kali dependency berubah. Clippy
+memakai `-D warnings`: peringatan baru dari clippy Fedora yang lebih baru
+diperbaiki di kode, bukan dimatikan di workflow.
+
+Dependabot (`.github/dependabot.yml`) membuka paling banyak tiga PR crate dan
+satu PR actions per bulan.
+
+## Test yang menyentuh config asli
+
+Dua test ditandai `#[ignore]` karena membaca `$HOME` yang sebenarnya. Keduanya
+**read-only terhadap config user** dan menulis hanya ke direktori sementara
+unik per proses di `$TMPDIR` (dibersihkan di akhir):
+
+| Test | Kembaran hermetic (jalan di CI) |
+|---|---|
+| `backup::the_real_noctalia_setup_backs_up_and_verifies` | `a_whole_noctalia_setup_backs_up_verifies_and_restores` |
+| `switch::prepare_tests::a_real_switch_to_dms_stops_after_the_backup` | `a_packaged_shell_is_backed_up_even_though_it_is_not_installed_yet` |
+
+Jalankan hanya kalau mau memeriksa kode terhadap desktop yang sungguh dipakai:
+
+```bash
+cargo test -- --include-ignored
+```
+
+Test baru yang membutuhkan home tidak boleh memakai `$HOME` asli. Pakai
+`scratch()` / `sandbox()` di file test masing-masing.
 
 ## Runtime butuh apa
 
@@ -255,5 +302,5 @@ lagi tidak konsisten — bukan berarti pemasangan gagal.
    mengupdate bagian "Build butuh apa" di dokumen ini.
 4. Kalau environment berubah (toolchain, versi GTK), perbarui tabel di atas
    beserta tanggal verifikasinya.
-5. Angka di [UI.md](UI.md) dan [FEATURES.md](FEATURES.md) harus tetap sinkar
-   dengan kode.
+5. Angka di [UI.md](UI.md) dan [FEATURES.md](FEATURES.md) harus tetap sinkron
+   dengan kode. Jangan menulis jumlah test di dokumen; angkanya cepat basi.

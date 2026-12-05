@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Satu run per branch; run lama dibatalkan kalau ada push baru.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # Build + test + clippy. Jalan di container Fedora karena itu platform
+  # RakuOS dan di situ gtk4-devel / libadwaita-devel tersedia lewat dnf.
+  # Tidak butuh display: test unit tidak membuka window.
+  test:
+    name: build, test, clippy
+    runs-on: ubuntu-latest
+    container: fedora:latest
+    steps:
+      - name: Pasang toolchain dan header GTK
+        run: |
+          dnf install -y --setopt=install_weak_deps=False \
+            git gcc pkgconf-pkg-config \
+            rust cargo clippy \
+            gtk4-devel libadwaita-devel
+
+      - uses: actions/checkout@v4
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-
+
+      - name: Build
+        run: cargo build --locked
+
+      - name: Test
+        run: cargo test --locked
+
+      - name: Clippy
+        run: cargo clippy --all-targets --locked -- -D warnings
+
+  # Format dicek terpisah supaya kegagalannya tidak menutupi hasil test.
+  fmt:
+    name: rustfmt
+    runs-on: ubuntu-latest
+    container: fedora:latest
+    steps:
+      - name: Pasang rustfmt
+        run: dnf install -y --setopt=install_weak_deps=False git rust cargo rustfmt
+      - uses: actions/checkout@v4
+      - run: cargo fmt --all -- --check

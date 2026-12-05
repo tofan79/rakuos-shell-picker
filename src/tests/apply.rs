@@ -1,6 +1,7 @@
 use super::*;
 use crate::compositor::hyprland::shells::{caelestia, dms, end4pc, noctalia, sekaipop};
 use crate::compositor::hyprland::Hyprland;
+use std::os::unix::fs::PermissionsExt;
 
 struct Temp(PathBuf);
 
@@ -109,28 +110,14 @@ fn a_shells_own_config_comes_from_the_newest_backup_kept_for_it() {
     let backups = t.path().join("backups");
     let skel = t.path().join("skel");
 
-    make_backup(
-        &backups,
-        "20260101-hyprland-dms",
-        &[".config/dms"],
-    );
-    make_backup(
-        &backups,
-        "20260202-hyprland-dms",
-        &[".config/dms"],
-    );
-    write(
-        &skel.join(".config/dms/settings.json"),
-        "from skel",
-    );
+    make_backup(&backups, "20260101-hyprland-dms", &[".config/dms"]);
+    make_backup(&backups, "20260202-hyprland-dms", &[".config/dms"]);
+    write(&skel.join(".config/dms/settings.json"), "from skel");
 
     write(&skel.join(".config/hypr/config/autostart.lua"), "dms");
 
     let entries = plan(&dms::SHELL, &Hyprland, &backups, &skel, &mut |_| {}).unwrap();
-    let own = entries
-        .iter()
-        .find(|e| e.rel == ".config/dms")
-        .unwrap();
+    let own = entries.iter().find(|e| e.rel == ".config/dms").unwrap();
 
     match &own.origin {
         Origin::Backup(root) => {
@@ -139,10 +126,7 @@ fn a_shells_own_config_comes_from_the_newest_backup_kept_for_it() {
                 "20260202-hyprland-dms",
                 "the newest backup kept for this shell must win"
             );
-            assert_eq!(
-                marker(&own.src),
-                "20260202-hyprland-dms:.config/dms"
-            );
+            assert_eq!(marker(&own.src), "20260202-hyprland-dms:.config/dms");
         }
         Origin::Skel => panic!("a backup holding it exists, so the skel must not be used"),
     }
@@ -214,17 +198,11 @@ fn a_shell_falls_back_to_the_skel_when_no_backup_holds_its_config() {
 
     // A backup exists, but only of the shell being replaced.
     make_backup(&backups, "20260101-000000-001", &[".config/noctalia"]);
-    write(
-        &skel.join(".config/dms/settings.json"),
-        "from skel",
-    );
+    write(&skel.join(".config/dms/settings.json"), "from skel");
     write(&skel.join(".config/hypr/config/autostart.lua"), "dms");
 
     let entries = plan(&dms::SHELL, &Hyprland, &backups, &skel, &mut |_| {}).unwrap();
-    let own = entries
-        .iter()
-        .find(|e| e.rel == ".config/dms")
-        .unwrap();
+    let own = entries.iter().find(|e| e.rel == ".config/dms").unwrap();
     assert_eq!(own.origin, Origin::Skel);
     assert_eq!(
         std::fs::read_to_string(own.src.join("settings.json")).unwrap(),
@@ -401,9 +379,7 @@ fn a_path_that_did_not_exist_before_is_removed_again_on_rollback() {
         asides[0].kept.is_none(),
         "nothing was displaced, so there is nothing to put back"
     );
-    assert!(home
-        .join(".config/dms/settings.json")
-        .is_file());
+    assert!(home.join(".config/dms/settings.json").is_file());
 
     assert!(restore(&asides, &home));
     assert!(
@@ -514,7 +490,8 @@ fn dms_declares_the_search_unit_that_autostarts_with_it() {
     // of the fact and a fifth shell cannot forget it. The verbs live in
     // `apply::start` and `apply::stop_unit`.
     assert_eq!(
-        dms::SHELL.autostart_systemd_user_units, &["dsearch"],
+        dms::SHELL.autostart_systemd_user_units,
+        &["dsearch"],
         "DMS searches through dsearch.service, which must not outlive it"
     );
     assert!(
@@ -942,18 +919,9 @@ fn the_outgoing_shells_own_files_are_cleaned_once_the_backup_reproduces_them() {
     let home = t.path().join("home");
     let backup = t.path().join("backups/20261006-hyprland-noctalia");
 
-    write(
-        &home.join(".config/dms/settings.json"),
-        "the setup",
-    );
-    write(
-        &home.join(".local/state/dms/session.json"),
-        "the session",
-    );
-    write(
-        &backup.join("home/.config/dms/settings.json"),
-        "the setup",
-    );
+    write(&home.join(".config/dms/settings.json"), "the setup");
+    write(&home.join(".local/state/dms/session.json"), "the session");
+    write(&backup.join("home/.config/dms/settings.json"), "the setup");
     write(
         &backup.join("home/.local/state/dms/session.json"),
         "the session",
@@ -978,19 +946,12 @@ fn the_outgoing_shells_own_files_are_cleaned_once_the_backup_reproduces_them() {
         !home.join(".config/dms").exists(),
         "the config of the shell just left must not survive it"
     );
+    assert!(!home.join(".local/state/dms").exists(), "nor its state");
     assert!(
-        !home.join(".local/state/dms").exists(),
-        "nor its state"
-    );
-    assert!(
-        backup
-            .join("home/.config/dms/settings.json")
-            .exists(),
+        backup.join("home/.config/dms/settings.json").exists(),
         "cleaning must not touch the backup it is relying on"
     );
-    assert!(said
-        .iter()
-        .any(|l| l.contains("removed .config/dms")));
+    assert!(said.iter().any(|l| l.contains("removed .config/dms")));
 }
 
 #[test]
@@ -1043,9 +1004,7 @@ fn something_with_no_data_in_it_is_discarded_without_a_backup() {
         !backup.exists(),
         "cleaning a discard path must not invent a backup for it"
     );
-    assert!(said
-        .iter()
-        .any(|l| l.contains("discarded .cache/dms")));
+    assert!(said.iter().any(|l| l.contains("discarded .cache/dms")));
 }
 
 #[test]
@@ -1081,8 +1040,7 @@ fn a_dangling_symlink_in_discard_paths_is_still_discarded() {
         "a link with no target holds nothing, so it needs no copy either"
     );
     assert!(
-        home
-            .join(".cache/DankMaterialShell")
+        home.join(".cache/DankMaterialShell")
             .symlink_metadata()
             .is_err(),
         "the entry is in the registry, so leaving the shell has to take it away"
@@ -1102,18 +1060,12 @@ fn a_path_the_backup_does_not_reproduce_is_kept_when_the_shell_leaves() {
     let home = t.path().join("home");
     let backup = t.path().join("backups/20261006-hyprland-noctalia");
 
-    write(
-        &home.join(".config/dms/settings.json"),
-        "the setup",
-    );
+    write(&home.join(".config/dms/settings.json"), "the setup");
     write(
         &home.join(".local/state/dms/session.json"),
         "written after the backup",
     );
-    write(
-        &backup.join("home/.config/dms/settings.json"),
-        "the setup",
-    );
+    write(&backup.join("home/.config/dms/settings.json"), "the setup");
     write(
         &backup.join("home/.local/state/dms/session.json"),
         "written before the backup",
@@ -1135,13 +1087,10 @@ fn a_path_the_backup_does_not_reproduce_is_kept_when_the_shell_leaves() {
     );
     assert!(!home.join(".config/dms").exists());
     assert!(
-        home.join(".local/state/dms/session.json")
-            .exists(),
+        home.join(".local/state/dms/session.json").exists(),
         "a state the backup no longer matches is the last copy"
     );
-    assert!(said
-        .iter()
-        .any(|l| l.contains("kept .local/state/dms")));
+    assert!(said.iter().any(|l| l.contains("kept .local/state/dms")));
 }
 
 #[test]
@@ -1154,14 +1103,8 @@ fn a_shell_never_cleans_a_path_the_shell_being_switched_to_owns() {
     let home = t.path().join("home");
     let backup = t.path().join("backups/20261006-hyprland-noctalia");
 
-    write(
-        &home.join(".config/dms/settings.json"),
-        "shared",
-    );
-    write(
-        &backup.join("home/.config/dms/settings.json"),
-        "shared",
-    );
+    write(&home.join(".config/dms/settings.json"), "shared");
+    write(&backup.join("home/.config/dms/settings.json"), "shared");
 
     let thief = Shell {
         config_dir: Some(".config/dms"),
@@ -1182,8 +1125,7 @@ fn a_shell_never_cleans_a_path_the_shell_being_switched_to_owns() {
         (0, 1)
     );
     assert!(
-        home.join(".config/dms/settings.json")
-            .exists(),
+        home.join(".config/dms/settings.json").exists(),
         "the path the target owns must be left for the target to write"
     );
 }
@@ -1208,8 +1150,7 @@ fn a_shared_generated_sheet_the_target_never_wrote_is_cleaned_anyway() {
     std::fs::File::open(home.join(rel))
         .unwrap()
         .set_times(
-            std::fs::FileTimes::new()
-                .set_modified(started - std::time::Duration::from_secs(60)),
+            std::fs::FileTimes::new().set_modified(started - std::time::Duration::from_secs(60)),
         )
         .unwrap();
 
@@ -1232,7 +1173,8 @@ fn a_shared_generated_sheet_the_target_never_wrote_is_cleaned_anyway() {
         "the sheet predates the switch, so it is still the outgoing shell's"
     );
     assert!(
-        said.iter().any(|l| l.contains("has not written it this switch")),
+        said.iter()
+            .any(|l| l.contains("has not written it this switch")),
         "the panel has to say why a path the target owns was cleaned: {said:?}"
     );
     assert!(!home.join(rel).exists());
@@ -1507,8 +1449,7 @@ fn a_companion_link_that_points_at_nothing_is_still_removed() {
         "the backup holds the link, so leaving DMS has to take it with it"
     );
     assert!(
-        home
-            .join(".config/DankMaterialShell")
+        home.join(".config/DankMaterialShell")
             .symlink_metadata()
             .is_err(),
         "a link to the directory the switch just removed is still the shell's"

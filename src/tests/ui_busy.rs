@@ -27,3 +27,15 @@ fn a_refused_switch_does_not_release_the_one_already_running() {
     busy.release();
     assert!(busy.claim());
 }
+
+#[test]
+fn the_busy_flag_can_be_asked_without_taking_it() {
+    // A refresh asks whether a switch is running; asking must not claim it.
+    let busy = Busy::default();
+    assert!(!busy.is_claimed());
+    assert!(!busy.is_claimed());
+    assert!(busy.claim(), "asking must not have taken the switch");
+    assert!(busy.is_claimed());
+    busy.release();
+    assert!(!busy.is_claimed());
+}

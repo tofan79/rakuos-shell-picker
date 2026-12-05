@@ -99,3 +99,21 @@ fn the_day_stamp_is_the_prefix_of_the_full_stamp() {
         day()
     );
 }
+
+#[test]
+fn the_failure_log_formats_match_the_spec() {
+    // 2026-10-02T18:31:02Z, the example in docs/LOGGING.md.
+    let t = from_epoch(1_790_965_862, 0);
+    assert_eq!(compact_of(&t), "20261002T183102Z");
+    assert_eq!(time_of_day_of(&t), "18:31:02");
+}
+
+#[test]
+fn the_live_formats_have_the_same_shape() {
+    let c = compact();
+    assert_eq!(c.len(), 16, "{c}");
+    assert_eq!(&c[8..9], "T");
+    assert!(c.ends_with('Z'));
+    let t = time_of_day();
+    assert_eq!(t.len(), 8, "{t}");
+}

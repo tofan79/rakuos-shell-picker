@@ -23,7 +23,7 @@ Vertikal, dari atas (jumlah kolom mengikuti lebar window, maks 5):
 +--------------------------------------------------+
 |                                                  |
 |              hyprland       Niri                 |   tabbar
-|                                                  |
+|        Active: Noctalia  ·  previous: DMS   ⟳     |   baris status + Refresh
 |     +-------+  +-------+  +-------+  +------+   |
 |     | logo | | | logo | | | logo | | | logo |   |   grid 4 kolom
 |     | 100x | | |      | | |      | | |      |   |
@@ -102,6 +102,7 @@ memindah shell yang sedang berjalan, bukan memasang paket:
 | Proses hidup | `running` | **hijau** |
 | Terpasang, tidak jalan | `switch` | netral |
 | Belum terpasang | `not installed` | diredupkan |
+| Switch terakhir ke shell ini gagal | `failed` | **merah** |
 
 - Shell yang belum terpasang dapat class CSS `unavailable`, dan sub-labelnya
   memakai kata `not installed` — bukan `switch`, karena memang tidak ada yang
@@ -115,7 +116,36 @@ memindah shell yang sedang berjalan, bukan memasang paket:
 - Sorotan hanya menempel kalau hasilnya `Confirm switch`. Kalau ditolak atau
   user menekan Cancel, sorotan dilepas, supaya tidak terlihat seperti ada
   switch yang tertunda.
-- Card yang gagal dapat class CSS `failed` sampai operasi berikutnya.
+- Card yang gagal dapat class CSS `failed` pada tombol **dan** sub-label, dan
+  tooltip-nya menyebut stage tempat gagal serta path log (`~/...`). Tanda ini
+  tidak hilang ketika picker ditutup: ia dibaca dari `state.toml`
+  (`last_failure`). Ia hilang ketika switch berikutnya selesai, berhasil atau
+  tidak (yang gagal lagi menggantikannya). Urutan label: `running` mengalahkan
+  `failed`, dan `failed` mengalahkan `not installed`, karena instalasi yang
+  gagal meninggalkan shell "belum terpasang" dan itu bagian cerita yang kurang
+  berguna. Card `failed` yang belum terpasang tidak diredupkan seperti card
+  lain. Card `failed` tetap bisa diklik: itulah cara mencoba lagi.
+
+### Baris status dan tombol Refresh
+
+Di bawah tab ada satu baris: kiri teks status, kanan tombol ⟳.
+
+| Keadaan | Teks |
+|---|---|
+| Ada shell berjalan, state mengenalinya, ada `previous` | `Active: X  ·  previous: Y` |
+| Ada shell berjalan, state tidak cocok atau kosong | `Active: X` |
+| Tidak ada yang berjalan, state menyebut satu shell | `Last used: X (not running)` |
+| Tidak ada yang berjalan, state kosong | baris disembunyikan |
+
+Yang berjalan (daftar proses) adalah kebenaran; state hanya menambah apa yang
+tidak bisa dikatakan daftar proses. Kalau keduanya berbeda, `previous` tidak
+ditampilkan, karena shell diganti dari luar picker dan `previous` hanya tebakan.
+
+Tombol ⟳ memeriksa ulang mesin dan `state.toml`, lalu membangun ulang halaman
+compositor (tab yang sedang dilihat tetap). Ia juga dipanggil otomatis setiap
+kali sebuah switch selesai, sehingga shell yang baru hidup langsung terbaca
+`running` tanpa membuka ulang aplikasi. Selama switch berjalan, refresh
+diabaikan: kartu sedang dikunci, dan kartu baru tidak akan terkunci.
 
 ## Dialog safety
 

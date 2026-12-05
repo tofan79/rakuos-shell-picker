@@ -107,12 +107,18 @@ fn caelestia_brings_only_its_own_paths() {
     );
     assert_eq!(
         CAELESTIA.skel_extra_paths,
-        [".local/share/applications/dev.noctalia.Noctalia.desktop", ".config/ghostty/config"],
+        [
+            ".local/share/applications/dev.noctalia.Noctalia.desktop",
+            ".config/ghostty/config"
+        ],
         "the launcher is the one path the skel installs beyond its own directories"
     );
     assert_eq!(
         CAELESTIA.backup_extra_paths,
-        [".local/share/applications/dev.noctalia.Noctalia.desktop", ".config/ghostty/config"],
+        [
+            ".local/share/applications/dev.noctalia.Noctalia.desktop",
+            ".config/ghostty/config"
+        ],
         "and nothing else would back it up, so it is declared kept as well"
     );
 }

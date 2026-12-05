@@ -14,6 +14,7 @@ pub mod grid;
 pub mod log;
 pub mod logo;
 pub mod preview;
+pub mod status;
 pub mod tabbar;
 
 use std::cell::RefCell;
@@ -26,6 +27,7 @@ use gtk4::{Box as GtkBox, Label, Orientation, Revealer, TextView, ToggleButton};
 use libadwaita::ApplicationWindow;
 
 use crate::compositor::{self, Compositor, Detection};
+use crate::session::{Failure, State};
 
 /// One selectable shell card, remembered so selecting one can deselect the rest.
 struct Item {
@@ -56,6 +58,11 @@ impl Busy {
     fn release(&self) {
         self.0.set(false);
     }
+
+    /// Whether a switch is running right now.
+    fn is_claimed(&self) -> bool {
+        self.0.get()
+    }
 }
 
 /// State shared by the tab bar and every card.
@@ -70,6 +77,13 @@ pub struct Selection {
     /// Claimed when a worker starts, released by the drain when its channel
     /// closes.
     busy: Busy,
+    /// What the state file said when the cards were last built. Read again on
+    /// every refresh, never cached across one.
+    state: State,
+    /// The compositor pages, kept so a refresh can rebuild them in place.
+    stack: Option<gtk4::Stack>,
+    /// The "Active: ..." line above the grid.
+    status: Option<Label>,
 }
 
 impl Selection {
@@ -86,7 +100,83 @@ impl Selection {
             detection,
             window: window.downgrade(),
             busy: Busy::default(),
+            state: State::load(),
+            stack: None,
+            status: None,
         }
+    }
+
+    /// Give the selection the widgets a refresh has to redraw.
+    fn attach(&mut self, stack: gtk4::Stack, status: Label) {
+        self.stack = Some(stack);
+        self.status = Some(status);
+    }
+
+    /// The failure recorded for `shell_id`, if its last switch failed.
+    pub fn failure_of(&self, shell_id: &str) -> Option<Failure> {
+        self.state.failure_of(shell_id).cloned()
+    }
+
+    /// Redraw the "Active: ..." line from what is running now and what the
+    /// state file remembers. Hidden when there is nothing to say.
+    fn update_status(&self) {
+        let Some(label) = &self.status else {
+            return;
+        };
+        let running = dialog::running_shell();
+        match status::active_line(
+            running,
+            self.state.active_shell(),
+            self.state.previous_shell(),
+        ) {
+            Some(text) => {
+                label.set_text(&text);
+                label.set_visible(true);
+            }
+            None => label.set_visible(false),
+        }
+    }
+
+    /// Look at the machine again: which shells are installed and running, what
+    /// the state file says, which switch last failed.
+    ///
+    /// The pages are rebuilt rather than patched, because every fact on a card
+    /// (its label, its colour, its mark) is read when the card is built. It does
+    /// nothing while a switch runs: the cards are locked then, and new ones
+    /// would not be. The drain calls this when a switch ends, which is what makes
+    /// a shell that just came up read `running` without a restart.
+    pub fn refresh(shared: &Shared) {
+        let (stack, busy) = {
+            let selection = shared.borrow();
+            (selection.stack.clone(), selection.busy.is_claimed())
+        };
+        if busy {
+            shared.borrow().note("refresh skipped: a switch is running");
+            return;
+        }
+        let Some(stack) = stack else {
+            return;
+        };
+
+        {
+            let mut selection = shared.borrow_mut();
+            selection.state = State::load();
+            selection.items.clear();
+        }
+        let visible = stack.visible_child_name();
+        while let Some(page) = stack.first_child() {
+            stack.remove(&page);
+        }
+        for compositor in compositor::all() {
+            stack.add_named(&grid::build(compositor, shared), Some(compositor.id()));
+        }
+        if let Some(name) = visible {
+            stack.set_visible_child_name(&name);
+        }
+
+        let selection = shared.borrow();
+        selection.update_status();
+        selection.note("refreshed");
     }
 
     pub fn register(&mut self, shell_id: &'static str, button: &ToggleButton, label: &Label) {
@@ -315,6 +405,8 @@ fn begin(
         let roots = crate::switch::Roots {
             home: home.clone(),
             backups_root: backups.clone(),
+            logs_root: crate::session::State::logs_dir(),
+            state_file: crate::session::State::file(),
         };
         let mut say = |text: &str| {
             let _ = tx.send(Line::Step(text.to_string()));
@@ -397,6 +489,10 @@ fn drain(shared: &Shared, rx: &Receiver<Line>) -> gtk4::glib::ControlFlow {
     if finished {
         selection.busy.release();
         selection.set_locked(false);
+        // The cards are about to be rebuilt, so the borrow has to go first. What
+        // they show (running, failed) is what the switch just changed.
+        drop(selection);
+        Selection::refresh(shared);
         gtk4::glib::ControlFlow::Break
     } else {
         gtk4::glib::ControlFlow::Continue
@@ -436,9 +532,31 @@ impl Picker {
         }
         stack.set_visible_child_name(compositor::default_id(&detection));
 
+        // Which shell is in use, and the way to look again.
+        let status = Label::new(None);
+        status.add_css_class("status-line");
+        let refresh = gtk4::Button::from_icon_name("view-refresh-symbolic");
+        refresh.add_css_class("flat");
+        refresh.add_css_class("refresh-button");
+        refresh.set_tooltip_text(Some("Check again which shells are installed and running"));
+        let again = shared.clone();
+        refresh.connect_clicked(move |_| Selection::refresh(&again));
+        let info = GtkBox::new(Orientation::Horizontal, 6);
+        info.add_css_class("info-row");
+        info.set_halign(gtk4::Align::Center);
+        info.append(&status);
+        info.append(&refresh);
+
+        {
+            let mut selection = shared.borrow_mut();
+            selection.attach(stack.clone(), status);
+        }
+        shared.borrow().update_status();
+
         let root = GtkBox::new(Orientation::Vertical, 0);
         root.add_css_class("picker-root");
         root.append(&tabbar::build(&stack, &shared));
+        root.append(&info);
         root.append(&stack);
         root.append(&panel);
 

@@ -9,7 +9,7 @@ use gtk4::{Align, Box as GtkBox, Label, Orientation, ToggleButton};
 
 use crate::compositor::Compositor;
 use crate::shell::Shell;
-use crate::ui::{logo, Shared};
+use crate::ui::{logo, status, Shared};
 
 /// Card width is pinned here (not CSS) so every column is the same width and the
 /// flow in `grid.rs` can wrap on a clean boundary at any window size.
@@ -26,12 +26,26 @@ pub fn build(
     btn.set_halign(Align::Center);
     btn.add_css_class("card");
 
-    let status = shell.status_label();
-    if !shell.installed() {
+    let running = shell.running();
+    let installed = shell.installed();
+    // What the state file remembers about the last switch to this shell.
+    let failure = shared.borrow().failure_of(shell.id);
+    let label = status::card_label(running, installed, failure.is_some());
+    if !installed {
         btn.add_css_class("unavailable");
     }
-    if shell.running() {
+    if running {
         btn.add_css_class("running");
+    }
+    if let Some(failure) = &failure {
+        btn.add_css_class("failed");
+        let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
+        let home = home.unwrap_or_default();
+        btn.set_tooltip_text(Some(&status::failure_tooltip(
+            shell.display_name,
+            failure,
+            &home,
+        )));
     }
 
     let col = GtkBox::new(Orientation::Vertical, 0);
@@ -45,12 +59,14 @@ pub fn build(
     name.set_max_width_chars(12);
     name.set_ellipsize(pango::EllipsizeMode::End);
 
-    let sub = Label::new(Some(status));
+    let sub = Label::new(Some(label));
     sub.add_css_class("card-sub");
     sub.set_halign(Align::Center);
-    if shell.running() {
+    if running {
         // Same class as the button, so CSS can colour the text too.
         sub.add_css_class("running");
+    } else if failure.is_some() {
+        sub.add_css_class("failed");
     }
 
     col.append(&logo::frame(&logo::build(shell)));

@@ -10,8 +10,12 @@ Status: **selesai** = jalan & teruji · **sebagian** = UI ada, fungsional belum 
 | A1 | Binary `rakuos-shell-picker`, app ID `org.rakuos.ShellPicker` | selesai |
 | A2 | Satu crate (`lib` + `bin`) dengan modul per compositor | selesai |
 | A3 | Struktur modular, `ui/` terisolasi dari backend | selesai |
-| A4 | 206 unit test (registry, logo, urutan, state, guard, dialog, logging) | selesai |
+| A4 | Unit test di `src/tests/` (registry, logo, urutan, state, guard, dialog, logging, backup). Jumlahnya tidak dicatat di sini; lihat keluaran `cargo test` | selesai |
 | A5 | Clippy bersih, `cargo test` hijau | selesai |
+| A6 | CI GitHub Actions: build, test, clippy (`-D warnings`), rustfmt, di container Fedora; Dependabot bulanan | selesai |
+| A7 | Test yang menyentuh config asli tidak menulis di luar direktori temp; setiap jalur punya kembaran hermetic yang jalan di CI | selesai |
+| A8 | `apply.rs` (2355 baris) dipecah jadi `apply/` per langkah switch, tanpa perubahan perilaku: tiap item dibandingkan dengan versi lama, dan hasil test identik | selesai |
+| A9 | `[profile.release]`: LTO thin, 1 codegen unit, strip. `panic` sengaja tidak diubah | selesai |
 
 ## B. Tampilan
 
@@ -28,12 +32,12 @@ Status: **selesai** = jalan & teruji · **sebagian** = UI ada, fungsional belum 
 | B13 | Status `running` diberi warna hijau | selesai |
 | B14 | Label aksi berbunyi "switch", bukan "install" | selesai |
 | B15 | Panel log hanya tampil saat ada operasi, hidden saat idle | selesai |
-| B16 | Panel log gagal tetap tampil sampai ditutup | selesai (badge di card belum) |
+| B16 | Panel log gagal tetap tampil sampai ditutup; card yang gagal mendapat badge merah `failed` | selesai — `State.last_failure` ditulis oleh `switch::conclude`, dibaca `ui::card`; badge bertahan setelah picker ditutup dan hilang saat switch berikutnya selesai |
 | B17 | Halaman compositor yang tidak sedang jalan menampilkan banner + penolakan saat diklik | selesai (tab Niri kini nyata; halaman non-aktif tetap menolak) |
 | B9 | Placeholder "Coming soon" untuk compositor tanpa shell | selesai |
 | B10 | Kartu `unavailable` untuk shell yang belum terpasang | selesai |
 | B11 | Dialog konfirmasi Yes/No sebelum apply | selesai |
-| B12 | Tombol Refresh / Install | belum |
+| B12 | Tombol Refresh / Install | selesai (Refresh) — tombol di bawah tab; halaman dibangun ulang dari mesin dan state, otomatis juga setelah setiap switch selesai. Tombol Install terpisah tidak diadakan: memasang adalah bagian dari switch (dialog konfirmasi sudah menyebutnya) |
 | B18 | Kanal log terpisah: file aplikasi + panel UI (bukan satu panel untuk semua) | selesai |
 
 ## C. Deteksi
@@ -44,7 +48,7 @@ Status: **selesai** = jalan & teruji · **sebagian** = UI ada, fungsional belum 
 | C2 | Paket terpasang (`rum paths` + `rpm --dbpath` overlay, bukan `rpm -q`) | selesai |
 | C3 | Proses sedang jalan (scan `/proc/*/comm`) | selesai |
 | C4 | Status `running` / `switch` / `not installed` di kartu | selesai |
-| C5 | Health probe per shell (socket/API) | belum |
+| C5 | Health probe per shell (socket/API) | belum — `apply::verify` sudah memeriksa unit systemd, proses, dan pemilik bus notifikasi saat switch. Probe per shell butuh perintah IPC tiap shell yang harus diverifikasi di mesin hidup; tidak ditebak |
 | C6 | Deteksi compositor aktif dari envvar (`HYPRLAND_INSTANCE_SIGNATURE`, `NIRI_SOCKET`) | selesai |
 | C7 | Deteksi sesi Wayland (`WAYLAND_DISPLAY`, `XDG_RUNTIME_DIR`) | selesai |
 | C8 | Fallback deteksi lewat `/proc/*/exe` | selesai |
@@ -57,9 +61,9 @@ Status: **selesai** = jalan & teruji · **sebagian** = UI ada, fungsional belum 
 | D1 | Simpan `active` / `previous` di XDG state | selesai |
 | D2 | `record_switch`, lookup `active_shell` | selesai |
 | D3 | Backups dir disiapkan | selesai |
-| D4 | Tampilkan shell aktif dari state di UI | belum |
+| D4 | Tampilkan shell aktif dari state di UI | selesai — baris di bawah tab: `Active: X  ·  previous: Y` bila yang berjalan cocok dengan state, `Last used: X (not running)` bila tidak ada yang berjalan. Yang berjalan selalu menang atas state (`ui::status::active_line`) |
 | D5 | Tulis state secara atomik (temp file + rename) | selesai — `State::save_to`, tulis ke `state.toml.tmp` lalu `rename` |
-| D6 | Simpan compositor aktif, bukan cuma shell | belum |
+| D6 | Simpan compositor aktif, bukan cuma shell | selesai — `State.compositor`, ditulis oleh `State::record_success` saat switch berhasil. Pipeline switch sekarang benar-benar menulis state (sebelumnya `record_switch` tidak dipanggil dari mana pun) |
 
 ## E. Backend
 
@@ -96,12 +100,12 @@ Spesifikasi lengkap di [LOGGING.md](LOGGING.md).
 |---|---|---|
 | G1 | Log aplikasi ke `XDG_RUNTIME_DIR`, 0600, dipotong tiap start | selesai — `logging::init`, `picker.log` mode 0600, `truncate` saat window start |
 | G2 | Fallback `/tmp/rakuos-shell-picker-$UID/` mode 0700 | selesai — `logging::default_dir`, dir dibuat mode 0700 |
-| G3 | Log gagal per waktu di `state/logs/<shell>/<timestamp>.log`, 0600 | belum |
-| G4 | Tidak ada log file saat switch sukses | belum |
-| G5 | Rotasi 10 kegagalan terakhir per shell | belum |
-| G6 | `operation_id` mengorelasikan 3 saluran log | belum |
-| G7 | `metadata.toml` per kegagalan | belum |
-| G8 | Larangan: jangan pernah tulis isi config atau token ke log | belum |
+| G3 | Log gagal per waktu di `<state>/logs/<shell>/<timestamp>.log`, 0600, direktori 0700 | selesai — `failure_log::Operation::record`, dipanggil dari `switch::conclude` |
+| G4 | Tidak ada log file saat switch sukses (atau ditolak guard, atau prompt izin ditutup) | selesai — `a_success_writes_no_file`, `a_refusal_is_not_a_failure_and_leaves_no_file` |
+| G5 | Rotasi 10 kegagalan terakhir per shell | selesai — `failure_log::rotate`, hanya menyentuh nama yang persis pola log gagal |
+| G6 | `operation_id` mengorelasikan 3 saluran log | selesai — baris pertama panel, `switch begin/end` di log aplikasi, dan isi log gagal |
+| G7 | `<timestamp>.toml` metadata per kegagalan | selesai — `failure_log::Metadata` |
+| G8 | Jangan pernah tulis isi config atau token ke log | selesai — `failure_log::clean` (home jadi `~`, nilai rahasia ditutup, baris dan jejak dibatasi). Penyaring berbasis nama, bukan jaminan mutlak; lihat [LOGGING.md](LOGGING.md) |
 
 ## Keluar scope
 

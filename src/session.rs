@@ -12,6 +12,18 @@ pub struct State {
     pub active: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub previous: Option<String>,
+    /// The compositor `active` was started under (`hyprland`, `niri`).
+    ///
+    /// A shell id alone does not say where it ran: the same shell can be offered
+    /// by more than one compositor, and "what was I using" has two halves.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compositor: Option<String>,
+    /// The last switch that failed, kept until another switch concludes.
+    ///
+    /// Written by `switch::conclude`, read by the card grid to mark the shell
+    /// whose switch failed, so the mark survives closing the picker.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_failure: Option<Failure>,
     /// A switch that started and has not been confirmed yet.
     ///
     /// Written before anything is stopped. If the process dies mid-switch the
@@ -32,6 +44,20 @@ pub struct Attempt {
     pub backup: Option<PathBuf>,
     /// Unix seconds, so a stale attempt can be told from a live one.
     pub started: u64,
+}
+
+/// A switch that failed, as far as the card grid needs to know.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Failure {
+    /// The shell that was being switched to.
+    pub shell: String,
+    /// Where it stopped: `backup`, `install`, `start`, ... See `failure_log`.
+    pub stage: String,
+    /// The failure log, when one could be written.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub log: Option<PathBuf>,
+    /// RFC 3339, UTC.
+    pub at: String,
 }
 
 /// How long an attempt may sit in the state file before it is treated as debris.
@@ -85,6 +111,40 @@ impl State {
         self.attempt = None;
     }
 
+    /// A switch finished and the new shell is up.
+    ///
+    /// Records the compositor too, and forgets any earlier failure: the failure
+    /// mark means "the last thing that happened went wrong", and it did not.
+    /// Switching to the shell that is already recorded as active does not push it
+    /// into `previous`, so `previous` never ends up naming the same shell as
+    /// `active`.
+    pub fn record_success(&mut self, compositor: &str, to: &Shell) {
+        if self.active.as_deref() == Some(to.id) {
+            self.attempt = None;
+        } else {
+            self.record_switch(to);
+        }
+        self.compositor = Some(compositor.to_string());
+        self.last_failure = None;
+    }
+
+    /// A switch failed. `active` is not touched: after a rollback it is still
+    /// the shell the user was on, and after a failure that could not be rolled
+    /// back the picker has no better answer than the old one.
+    pub fn record_failure(&mut self, shell: &str, stage: &str, log: Option<PathBuf>) {
+        self.last_failure = Some(Failure {
+            shell: shell.to_string(),
+            stage: stage.to_string(),
+            log,
+            at: crate::clock::rfc3339(),
+        });
+    }
+
+    /// The recorded failure, if it is for `shell`.
+    pub fn failure_of(&self, shell: &str) -> Option<&Failure> {
+        self.last_failure.as_ref().filter(|f| f.shell == shell)
+    }
+
     pub fn active_shell(&self) -> Option<&'static Shell> {
         self.active.as_deref().and_then(crate::shell::find)
     }
@@ -95,6 +155,19 @@ impl State {
 
     pub fn state_dir() -> PathBuf {
         state_dir()
+    }
+
+    /// The state file itself, `<state>/state.toml`.
+    pub fn file() -> PathBuf {
+        path()
+    }
+
+    /// Where failure logs go: `<state>/logs/<shell-id>/<timestamp>.log`.
+    ///
+    /// `state`, unlike backups, because a failure log is an artefact that can be
+    /// regenerated and is rotated on purpose. See `docs/LOGGING.md`, channel 3.
+    pub fn logs_dir() -> PathBuf {
+        state_dir().join("logs")
     }
 
     /// Where verified backups are written.

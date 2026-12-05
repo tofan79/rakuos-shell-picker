@@ -1,24 +1,11 @@
 -- Monitor wiki https://wiki.hypr.land/Configuring/Basics/Monitors/
--- output can be found with hyprctl monitors. Edit variables.lua for the monitor
--- outputs instead of here directly.
+-- Output names: hyprctl monitors. Set MONITOR1 / MONITOR2 in config/variables.lua.
 --
--- Nothing here is pinned to a particular machine. output comes from
--- variables.lua (empty, so Hyprland picks whatever is connected), mode is
--- "preferred" and position "auto" so any panel is placed by the compositor.
+-- This stays machine-agnostic: no panel name or resolution is hardcoded.
+-- Keep it on ONE line, matching the shape written by mindset/better-displays.
+-- With a literal output name (e.g. "eDP-1") the plugin replaces this line; with
+-- the generic MONITOR1 it appends its own explicit rule on first change.
 --
--- scale is set to 1.25 as a default comfortable for typical laptop/desktop
--- panels. HiDPI users should raise it for their own output, e.g.
---
---     hl.monitor({ output = "eDP-1", scale = "2" })
---
--- Note that the skel is copied into a home the first time you log in on this
--- desktop environment. Your own copy in $HOME is what Hyprland reads from then
--- on, so editing it is what changes your session -- edits to /etc/skel only
--- reach accounts (or images) that have not been populated yet. See
--- ~/.config/hypr/docs.md.
-hl.monitor({
-    output    = MONITOR1,
-    mode      = "preferred",
-    position = "auto",
-    scale     = "1.25",
-})
+-- VRR is also set globally in config/misc.lua (misc.vrr = 3). Keeping the same
+-- value here makes the intent explicit per monitor; it is not a second feature.
+hl.monitor({ output = MONITOR1, mode = "preferred", position = "auto", scale = 1, transform = 0, vrr = 3 })

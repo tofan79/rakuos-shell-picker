@@ -5,8 +5,8 @@
 #
 # Urutannya: build, test, clippy. Menjalankan ketiganya walau ada yang gagal,
 # supaya satu kali jalan menunjukkan semua masalah, lalu keluar != 0 kalau ada
-# yang merah. Test yang `ignored` tidak ikut jalan — dua di antaranya menulis
-# config user asli.
+# yang merah. Test yang `ignored` tidak ikut jalan — dua di antaranya membaca
+# config user asli (read-only; salinannya ke direktori temp). Lihat docs/DEVELOPMENT.md.
 
 set -uo pipefail
 

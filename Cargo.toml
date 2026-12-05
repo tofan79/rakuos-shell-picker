@@ -1,6 +1,6 @@
 [package]
 name = "rakuos-shell-picker"
-version = "1.3.0"
+version = "1.5.0"
 authors = ["RakuOS"]
 license = "GPL-3.0-only"
 edition = "2021"
@@ -21,3 +21,13 @@ serde = { version = "1", features = ["derive"] }
 toml = "0.9"
 gtk4 = { version = "0.9", features = ["v4_8"] }
 libadwaita = { version = "0.7", features = ["v1_6"] }
+
+# A release build is what the RakuOS image ships. Link-time optimisation across
+# the GTK bindings and one codegen unit make it smaller and a little faster, and
+# `strip` drops the symbols nobody reads from a binary users never debug.
+# `panic` is left alone on purpose: GTK calls back into Rust, and an unwinding
+# panic is easier to read in a log than an abort.
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

@@ -1,0 +1,28 @@
+# RakuOS default Noctalia plugins.
+#
+# Noctalia reads every *.toml in ~/.config/noctalia, so this file is picked up
+# without calling `noctalia msg` during first-login setup (the shell may not be
+# running yet at that point). dotfiles-setup.sh copies it along with the rest of
+# the skeleton.
+
+[plugins]
+enabled = [
+    "mindset/better-displays",
+    "mindset/hypr-animations",
+    "mindset/hypr-layouts",
+]
+auto_update = "all"
+
+[[plugins.source]]
+name = "mindset"
+kind = "git"
+location = "https://github.com/tofan79/mindset-noctalia-plugins.git"
+enabled = true
+
+# RakuOS plugin catalog. Registered and scanned, but none of its plugins are
+# enabled by default. Pick the ones you want in Settings -> Plugins.
+[[plugins.source]]
+name = "rakuos"
+kind = "git"
+location = "https://gitlab.com/rakuos/assets/noctalia-plugins/catalog.git"
+enabled = true
