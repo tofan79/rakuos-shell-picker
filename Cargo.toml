@@ -18,7 +18,7 @@ path = "src/main.rs"
 [dependencies]
 anyhow = "1"
 serde = { version = "1", features = ["derive"] }
-toml = "0.9"
+toml = "1.1"
 gtk4 = { version = "0.9", features = ["v4_8"] }
 libadwaita = { version = "0.7", features = ["v1_6"] }
 
