@@ -32,7 +32,7 @@ jobs:
             rust cargo clippy \
             gtk4-devel libadwaita-devel
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Cache cargo
         uses: actions/cache@v4
@@ -61,5 +61,5 @@ jobs:
     steps:
       - name: Pasang rustfmt
         run: dnf install -y --setopt=install_weak_deps=False git rust cargo rustfmt
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: cargo fmt --all -- --check
