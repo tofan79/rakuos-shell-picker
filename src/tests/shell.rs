@@ -63,6 +63,7 @@ fn an_install_plan_with_no_arguments_still_names_its_stage() {
     let plan = InstallPlan {
         package: "x",
         stages: &[&["x"]],
+        alternatives: &[],
         program: "pkexec",
         args: &[],
     };
