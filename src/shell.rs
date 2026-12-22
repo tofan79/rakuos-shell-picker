@@ -176,7 +176,7 @@ pub struct Identity {
     /// Arriving at the shell, each is unmasked, enabled and started; leaving it,
     /// each is stopped, disabled and masked — the same run of verbs the shell's
     /// own unit gets, applied to the daemons that share its fate. DMS declares
-    /// `dsearch`, the unit the `danksearch` package ships and DMS searches
+    /// `dsearch`, the unit the `dux-search` package ships and DMS searches
     /// through: an image that enables it globally would bring it back beside
     /// whatever shell replaced DMS, and on an image that enables nothing the
     /// picker's own enable is what starts it at the next login.
@@ -197,8 +197,8 @@ pub struct Identity {
     /// Not the companions themselves — those are
     /// [`Self::companion_systemd_user_units`] — but what they, or the shell,
     /// store that is neither configuration nor state. DMS's calendar is
-    /// `dankcalendar-git`, and it owns `~/.local/share/dankcal` (its database and
-    /// keyring) and `~/.local/state/dankcal`; `dgop` owns `~/.config/dgop`.
+    /// `dux-calendar-git`, and it owns `~/.local/share/dankcal` (its database and
+    /// keyring) and `~/.local/state/dankcal`; `dux-gop` owns `~/.config/dgop`.
     /// Ambxst keeps its chat history and pinned clipboard in
     /// `~/.local/share/ambxst` and its notes in `~/.local/share/ambxst-notes`.
     /// The paths already carry the shell's own data as well as a companion's, so
@@ -590,6 +590,21 @@ pub struct InstallPlan {
     /// a check reads metadata that can already be stale by the time the install
     /// runs, while the command line is read at the moment it matters.
     pub stages: &'static [&'static [&'static str]],
+    /// Pairs `(declared, alternative)`: when `declared` is not installed but
+    /// `alternative` is, the stage treats `declared` as already provided and
+    /// does not ask `rum` for it.
+    ///
+    /// DMS is the reason this exists: `dms` runs on either `quickshell` or
+    /// `quickshell-git`, and those two conflict. On Niri the read-only base
+    /// image ships `quickshell`; Hyprland ships neither. Declaring
+    /// `quickshell-git` with `quickshell` as its alternative installs the git
+    /// build on Hyprland and skips the runtime stage on Niri, instead of asking
+    /// `rum` for a `quickshell-git` that conflicts with the image's package.
+    ///
+    /// Only the alternative's presence is checked, and only when the declared
+    /// package is absent. An entry is a capability both packages genuinely
+    /// provide, not a guess about compatibility.
+    pub alternatives: &'static [(&'static str, &'static str)],
     /// The program to run, and its arguments.
     ///
     /// Package names do not belong here: they come from [`Self::stages`], so that
@@ -662,6 +677,14 @@ impl InstallPlan {
         named
     }
 
+    /// Whether a package named by this plan is already on the machine, either
+    /// under its own name or through a declared alternative provider.
+    pub fn provided(&self, package: &str) -> bool {
+        provided_with(package, self.alternatives, |name| {
+            package_origin(name).installed()
+        })
+    }
+
     /// The whole plan as one command line, for the log and the progress panel.
     ///
     /// This is what the plan would amount to, shown as a single line so the user
@@ -703,6 +726,21 @@ impl InstallPlan {
         }
         packages
     }
+}
+
+/// The lookup behind [`InstallPlan::provided`], with the package database
+/// lookup injected so the provider rule can be tested without `rpm` or `rum`.
+fn provided_with(
+    package: &str,
+    alternatives: &[(&str, &str)],
+    mut installed: impl FnMut(&str) -> bool,
+) -> bool {
+    if installed(package) {
+        return true;
+    }
+    alternatives
+        .iter()
+        .any(|(declared, alternative)| *declared == package && installed(alternative))
 }
 
 /// What it takes to take a shell's packages off the machine again.

@@ -254,10 +254,10 @@ benar:
 | paket | ditulis karena |
 | --- | --- |
 | `quickshell-git` | `dms` meminta `(quickshell or quickshell-git)`; repo juga punya `noctalia-qs` yang menyediakan kapabilitas sama. Itu build Noctalia lama, hanya dibutuhkan paket `noctalia-legacy` yang sudah mati. |
-| `dms-cli` | hard requirement yang versinya dikunci `= 1.6.2-1.fc44` |
-| `dankcalendar-git` | **tidak menjadi dependency RPM DMS sama sekali**, tapi `quickshell/Modules/DankDash` memakainya. Tanpa itu widget kalender rusak, dan tidak ada metadata yang akan memberi tahu. |
+| `dux-calendar-git` | **tidak menjadi dependency RPM DMS sama sekali**, tapi `quickshell/Modules/DankDash` memakainya. Tanpa itu widget kalender rusak, dan tidak ada metadata yang akan memberi tahu. |
 
-Install dipecah jadi dua tahap, `quickshell-git` lebih dulu sendirian. Kalau
+Install dipecah jadi dua tahap, runtime (`quickshell-git` di Hyprland, atau
+`quickshell` bawaan base image Niri) lebih dulu sendirian. Kalau
 tahap itu gagal, tahap kedua tidak dijalankan, jadi tidak ada satu pun paket DMS
 di mesin. Menggabungkan keduanya berarti kegagalan runtime ikut menjatuhkan
 paket shell tanpa keuntungan apa pun.
@@ -346,9 +346,9 @@ jadi shell berikutnya sudah menimpanya sendiri.
 
 Daftar keenam ikut dibersihkan **dan** ikut di-backup, `companion_paths`: data
 milik program pendamping shell, dan data yang shell itu simpan sendiri di luar
-`config_dir`. DMS berjalan bersama `dankcalendar-git`, yang punya
+`config_dir`. DMS berjalan bersama `dux-calendar-git`, yang punya
 `~/.local/share/dankcal` (basis data kalendernya dan keyring) dan
-`~/.local/state/dankcal`, dan `dgop`, yang punya `~/.config/dgop`. DMS 2.0 juga
+`~/.local/state/dankcal`, dan `dux-gop`, yang punya `~/.config/dgop`. DMS 2.0 juga
 menyimpan ulang ejaan pra-2.0-nya sebagai link ke direktori asli
 (`.config/DankMaterialShell` dan `.local/state/DankMaterialShell`), dan keduanya
 ikut didaftarkan di sini: di mesin yang migrasinya belum jalan dua jalur itu

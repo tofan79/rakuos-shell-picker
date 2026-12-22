@@ -99,6 +99,7 @@ pub const IDENTITY: Identity = Identity {
                 "swappy",
             ],
         ],
+        alternatives: &[],
         program: "pkexec",
         args: &["rum", "install", "-y", "--refresh"],
     }),

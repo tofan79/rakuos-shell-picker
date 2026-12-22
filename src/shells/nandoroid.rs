@@ -103,9 +103,10 @@ pub const IDENTITY: Identity = Identity {
                 // runs as `qalc -t`; without them both do nothing.
                 "satty",
                 "qalc",
-                // `SystemInfo.qml` reads CPU deltas from `dgop` and only
-                // falls back to `ps` when it is missing.
-                "dgop",
+                // `SystemInfo.qml` reads CPU deltas from the `dgop` binary,
+                // which the renamed `dux-gop` package ships, and only falls back
+                // to `ps` when it is missing.
+                "dux-gop",
                 "wf-recorder",
                 "mpvpaper",
                 "socat",
@@ -120,6 +121,7 @@ pub const IDENTITY: Identity = Identity {
                 "cascadia-code-nf-fonts",
             ],
         ],
+        alternatives: &[],
         program: "pkexec",
         args: &["rum", "install", "-y", "--refresh"],
     }),
@@ -157,7 +159,7 @@ pub const IDENTITY: Identity = Identity {
             "swappy",
             "satty",
             "qalc",
-            "dgop",
+            "dux-gop",
             "wf-recorder",
             "mpvpaper",
             "socat",
@@ -227,6 +229,7 @@ pub const IDENTITY: Identity = Identity {
     runtime_packages: &[
         "quickshell",
         "quickshell-git",
+        "dux-gop",
         "qt6-qtdeclarative",
         "qt6-qtwayland",
         "qt6-qtsvg",

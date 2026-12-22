@@ -78,6 +78,7 @@ pub const IDENTITY: Identity = Identity {
                 "google-rubik-fonts",
             ],
         ],
+        alternatives: &[],
         program: "pkexec",
         args: &["rum", "install", "-y", "--refresh"],
     }),

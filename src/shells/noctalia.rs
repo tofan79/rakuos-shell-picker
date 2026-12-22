@@ -39,6 +39,7 @@ pub const IDENTITY: Identity = Identity {
     install_plan: Some(InstallPlan {
         package: "noctalia",
         stages: &[&["noctalia"]],
+        alternatives: &[],
         program: "pkexec",
         args: &["rum", "install", "-y", "--refresh"],
     }),

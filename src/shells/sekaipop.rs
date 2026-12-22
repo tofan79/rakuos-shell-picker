@@ -83,6 +83,7 @@ pub const IDENTITY: Identity = Identity {
                 "cascadia-code-nf-fonts",
             ],
         ],
+        alternatives: &[],
         program: "pkexec",
         args: &["rum", "install", "-y", "--refresh"],
     }),

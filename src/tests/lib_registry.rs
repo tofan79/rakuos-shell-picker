@@ -184,15 +184,16 @@ fn only_packaged_shells_can_be_installed_and_they_use_polkit() {
     let plan = dms.install_plan.expect("dms installs from a repository");
     assert_eq!(
         plan.command_line(),
-        "pkexec rum install -y --refresh quickshell-git dms dms-cli dgop \
-         danksearch dankcalendar-git matugen"
+        "pkexec rum install -y --refresh quickshell-git dms dux-calendar-git \
+         dux-search dux-gop matugen"
     );
     // The password must go to the polkit agent, never through this process.
     assert_eq!(plan.program, "pkexec");
     // quickshell-git is named so the solver cannot hand back noctalia-qs,
     // which is the legacy Noctalia build and not a dependency of anything
-    // current.
+    // current. On Niri the image's installed quickshell satisfies it instead.
     assert!(!plan.command_line().contains("noctalia-qs"));
+    assert_eq!(plan.alternatives, &[("quickshell-git", "quickshell")]);
 
     let caelestia = super::shell::find("caelestia").expect("caelestia registered");
     let plan = caelestia
@@ -604,8 +605,12 @@ fn one_identity_serves_every_compositor_offering_that_shell() {
                 shell.id
             );
             assert_eq!(
-                shell.install_plan.map(|p| (p.stages, p.program, p.args)),
-                identity.install_plan.map(|p| (p.stages, p.program, p.args)),
+                shell
+                    .install_plan
+                    .map(|p| (p.stages, p.alternatives, p.program, p.args)),
+                identity
+                    .install_plan
+                    .map(|p| (p.stages, p.alternatives, p.program, p.args)),
                 "{} install plan",
                 shell.id
             );
@@ -841,7 +846,7 @@ fn a_unit_that_autostarts_with_a_shell_belongs_to_one() {
         }
     }
 
-    // The one list: DMS declares `dsearch`, the unit `danksearch` ships. DMS
+    // The one list: DMS declares `dsearch`, the unit `dux-search` ships. DMS
     // searches through it, and leaving DMS has to stop, disable and mask it on
     // every compositor — on Niri because the image enables it globally, on
     // Hyprland because the picker's own enable put it there. Pinned both ways

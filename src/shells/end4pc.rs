@@ -114,6 +114,7 @@ pub const IDENTITY: Identity = Identity {
                 "dbus-devel",
             ],
         ],
+        alternatives: &[],
         program: "pkexec",
         args: &["rum", "install", "-y", "--refresh"],
     }),

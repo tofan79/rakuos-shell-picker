@@ -51,6 +51,7 @@ fn an_install_plan_reads_as_one_command_line() {
     let plan = InstallPlan {
         package: "dms",
         stages: &[&["dms"]],
+        alternatives: &[],
         program: "pkexec",
         args: &["rum", "install", "-y"],
     };
@@ -73,6 +74,7 @@ fn the_whole_plan_reads_as_one_line_but_runs_stage_by_stage() {
     let plan = InstallPlan {
         package: "dms",
         stages: &[&["quickshell-git"], &["dms", "dms-cli"]],
+        alternatives: &[],
         program: "pkexec",
         args: &["rum", "install", "-y"],
     };
@@ -95,6 +97,7 @@ fn a_plan_that_cannot_install_anything_is_not_well_formed() {
     let base = InstallPlan {
         package: "dms",
         stages: &[&["quickshell-git"], &["dms"]],
+        alternatives: &[],
         program: "pkexec",
         args: &["rum", "install", "-y"],
     };
@@ -138,6 +141,7 @@ fn an_empty_plan_installs_nothing_rather_than_everything() {
     let empty = InstallPlan {
         package: "dms",
         stages: &[],
+        alternatives: &[],
         program: "pkexec",
         args: &["rum", "install", "-y"],
     };
@@ -157,6 +161,7 @@ fn a_package_is_never_named_twice_across_stages() {
     let plan = InstallPlan {
         package: "dms",
         stages: &[&["quickshell-git"], &["dms", "quickshell-git"]],
+        alternatives: &[],
         program: "pkexec",
         args: &["rum", "install", "-y"],
     };
@@ -171,7 +176,38 @@ fn the_dms_plan_installs_the_runtime_before_the_shell() {
     assert_eq!(plan.stages.len(), 2);
     assert_eq!(plan.stages[0], &["quickshell-git"]);
     assert!(plan.stages[1].contains(&"dms"));
-    assert!(plan.stages[1].contains(&"dankcalendar-git"));
+    assert!(plan.stages[1].contains(&"dux-calendar-git"));
+}
+
+#[test]
+fn an_installed_alternative_satisfies_the_declared_runtime() {
+    let plan = crate::compositor::hyprland::shells::dms::SHELL
+        .install_plan
+        .expect("dms is installable from the rakuos repository");
+    assert_eq!(
+        plan.alternatives,
+        &[("quickshell-git", "quickshell")],
+        "DMS names the git runtime and accepts the image's stable package"
+    );
+
+    // Niri: the read-only base image carries quickshell, not quickshell-git.
+    assert!(provided_with(
+        "quickshell-git",
+        plan.alternatives,
+        |name| name == "quickshell"
+    ));
+    // Hyprland: neither is installed, so the declared package is requested.
+    assert!(!provided_with("quickshell-git", plan.alternatives, |_| {
+        false
+    }));
+    // An installed declared package still satisfies itself.
+    assert!(provided_with(
+        "quickshell-git",
+        plan.alternatives,
+        |name| name == "quickshell-git"
+    ));
+    // The alternative only covers the package it is declared for.
+    assert!(!provided_with("dms", plan.alternatives, |name| name == "quickshell"));
 }
 
 #[test]

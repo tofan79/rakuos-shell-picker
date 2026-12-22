@@ -377,10 +377,7 @@ pub fn install(plan: InstallPlan, progress: &mut dyn FnMut(&str)) -> Install {
         };
     }
 
-    if packages
-        .iter()
-        .all(|p| crate::shell::package_origin(p).installed())
-    {
+    if packages.iter().all(|p| plan.provided(p)) {
         return Install::AlreadyThere { packages };
     }
 
@@ -393,12 +390,12 @@ pub fn install(plan: InstallPlan, progress: &mut dyn FnMut(&str)) -> Install {
         let missing: Vec<&str> = stage
             .iter()
             .copied()
-            .filter(|p| !crate::shell::package_origin(p).installed())
+            .filter(|p| !plan.provided(p))
             .collect();
 
         if missing.is_empty() {
             progress(&format!(
-                "stage {number} of {}: {} already installed, skipping",
+                "stage {number} of {}: {} already installed or provided, skipping",
                 plan.stages.len(),
                 stage.join(", ")
             ));

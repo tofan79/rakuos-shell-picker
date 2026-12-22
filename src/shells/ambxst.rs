@@ -91,6 +91,7 @@ pub const IDENTITY: Identity = Identity {
                 "blueman",
             ],
         ],
+        alternatives: &[],
         program: "pkexec",
         // `--refresh` for the same reason as DMS: a cached copy of the metadata
         // is only known to be young, not known to be current. See

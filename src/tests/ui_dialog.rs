@@ -24,6 +24,7 @@ static INSTALLED_IDLE: Shell = Shell {
     install_plan: Some(InstallPlan {
         package: "fake",
         stages: &[&["fake"]],
+        alternatives: &[],
         program: "pkexec",
         args: &["rum", "install", "-y"],
     }),

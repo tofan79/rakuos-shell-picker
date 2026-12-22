@@ -483,7 +483,7 @@ fn dms_declares_the_calendar_service_it_draws_widgets_from() {
 
 #[test]
 fn dms_declares_the_search_unit_that_autostarts_with_it() {
-    // `danksearch` ships dsearch.service and DMS searches through it. A switch
+    // `dux-search` ships dsearch.service and DMS searches through it. A switch
     // takes it up and down with DMS itself — unmasked, enabled and started on
     // the way in, stopped, disabled and masked on the way out — and it is named
     // on DMS rather than on every shell that is *not* DMS, so there is one copy

@@ -6,12 +6,15 @@
 //! - **install**: two privileged stages, in this order:
 //!
 //!   ```text
-//!   1. quickshell-git
-//!   2. dms dms-cli dgop danksearch dankcalendar-git matugen
+//!   1. quickshell-git (or the image's quickshell)
+//!   2. dms dux-calendar-git dux-search dux-gop matugen
 //!   ```
 //!
 //!   Both from the `rakuos` repository, as are Caelestia's and Ambxst's
-//!   packages.
+//!   packages. The companion packages use the names the official Niri image
+//!   installs since the DMS 2.2/duxlabs move: `dux-calendar-git`,
+//!   `dux-search` and `dux-gop`. The binaries keep their old names (`dgop`,
+//!   `dsearch`, `dcal`), so the config and service names below are unchanged.
 //!
 //!   `quickshell-git` is named explicitly rather than left to the solver: `dms`
 //!   requires `(quickshell or quickshell-git)` and the same repository also carries
@@ -19,12 +22,21 @@
 //!   Noctalia build, required only by the obsolete `noctalia-legacy` package;
 //!   current Noctalia 5 is C++ and does not use quickshell at all.
 //!
-//!   `dankcalendar-git` is named for a different reason: nothing requires it. DMS
+//!   The stage has an `alternatives` entry: `quickshell`. The Niri image now
+//!   ships stable `quickshell` in its read-only base image, and installing
+//!   `quickshell-git` on top of it fails with a package conflict
+//!   (`quickshell-git` conflicts with `quickshell <= 0.3.3`). Declaring
+//!   `quickshell` as the alternative makes `switch::install` skip this stage on
+//!   Niri and use the image's runtime, while Hyprland — which ships neither —
+//!   still installs `quickshell-git`. Only an already-installed alternative is
+//!   consulted; nothing is removed to make room for the other provider.
+//!
+//!   `dux-calendar-git` is named for a different reason: nothing requires it. DMS
 //!   calls it from `quickshell/Modules/DankDash`, so the calendar widget is simply
 //!   broken without it, and no rpm dependency would ever have said so.
 //!
 //!   `khal` is deliberately absent. DMS's calendar is DankCalendar, which
-//!   `dankcalendar-git` supplies; the terminal calendar was a second answer to a
+//!   `dux-calendar-git` supplies; the terminal calendar was a second answer to a
 //!   question the shell had already answered, and installing both put two
 //!   calendars on the machine where the widget reads one.
 //!
@@ -54,7 +66,7 @@
 //!   DMS wait for it, and DMS looks merely incomplete without it, so it is declared
 //!   rather than left to the skel autostart, which only runs on the next login. The
 //!   live switch starts it in the current session too.
-//! - **companion data**: `dankcalendar-git`, `dgop` and `danksearch` own
+//! - **companion data**: `dux-calendar-git`, `dux-gop` and `dux-search` own
 //!   `companion_paths`, and DMS is the only shell here with any. Nothing installs those paths — the
 //!   programs write them the first time they run — so the switch neither replaces
 //!   them on the way in nor leaves them behind on the way out: they are backed up
@@ -94,13 +106,16 @@ pub const IDENTITY: Identity = Identity {
             &["quickshell-git"],
             &[
                 "dms",
-                "dms-cli",
-                "dgop",
-                "danksearch",
-                "dankcalendar-git",
+                "dux-calendar-git",
+                "dux-search",
+                "dux-gop",
                 "matugen",
             ],
         ],
+        // Niri's base image carries `quickshell`; Hyprland carries neither, so
+        // the runtime stage falls back to `quickshell-git` there. See the
+        // module note and `InstallPlan::alternatives`.
+        alternatives: &[("quickshell-git", "quickshell")],
         program: "pkexec",
         // `--refresh` because a cached copy of the metadata is only known to be
         // young, not known to be current. See `switch::install`.
@@ -123,13 +138,12 @@ pub const IDENTITY: Identity = Identity {
         // that uses it — the solver is the second line of defence, not the first.
         stages: &[&[
             "dms",
-            "dms-cli",
-            "dgop",
-            "danksearch",
-            "dankcalendar-git",
+            "dux-calendar-git",
+            "dux-search",
+            "dux-gop",
             "matugen",
             // With the rest rather than in a stage of its own: nothing else on
-            // the machine asks for it once `dms` and `dankcalendar-git` are in
+            // the machine asks for it once `dms` and `dux-calendar-git` are in
             // the same transaction, so leaving it behind only ever produced an
             // orphan that `rum autoremove` was left to find.
             //
@@ -144,7 +158,7 @@ pub const IDENTITY: Identity = Identity {
         args: &["rum", "remove", "-y"],
     }),
     companion_systemd_user_units: &["dcal"],
-    // `danksearch` is declared here rather than beside `dcal`, because its life
+    // `dux-search` is declared here rather than beside `dcal`, because its life
     // is different: `dcal` is started and stopped with the shell and never
     // disabled, while `dsearch` shares the shell's enablement — unmasked,
     // enabled and started when DMS comes in, stopped, disabled and masked when
@@ -160,9 +174,9 @@ pub const IDENTITY: Identity = Identity {
     // Caelestia and Ambxst would be the same fact in four places, and the fifth
     // shell would have to remember it.
     autostart_systemd_user_units: &["dsearch"],
-    // Where the companions themselves keep their data. `dankcalendar-git` owns
-    // the calendar database and its keyring, `dgop` owns the palette it writes,
-    // and `danksearch` owns the settings its service reads; nothing installs any
+    // Where the companions themselves keep their data. `dux-calendar-git` owns
+    // the calendar database and its keyring, `dux-gop` owns the palette it writes,
+    // and `dux-search` owns the settings its service reads; nothing installs any
     // of it, so the skel carries none of it and the backup is the only thing
     // that can hand it back after DMS has been away.
     //
@@ -221,7 +235,7 @@ pub const IDENTITY: Identity = Identity {
     //
     // The caches go too. `.cache/dms` is several megabytes of
     // regenerated output (`matugen.lock`, `dms-colors.json`), and the two
-    // `dankcal` spellings belong to `dankcalendar-git`, which an uninstall
+    // `dankcal` spellings belong to `dux-calendar-git`, which an uninstall
     // takes away with DMS — its shader cache outlives the package only as
     // rubbish. `.cache/dsearch` is the index the search service builds — 57 MiB
     // here, and close to 200 MiB on the machine that first measured it — and

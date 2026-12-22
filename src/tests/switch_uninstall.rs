@@ -47,7 +47,7 @@ fn a_removal_plan_that_names_nothing_is_refused_rather_than_run() {
 fn the_removal_plan_takes_the_runtime_it_was_the_one_to_install() {
     // The half of the old rule that survives. `quickshell-git` goes in DMS's
     // removal plan because nothing else on the machine asks for it once `dms`
-    // and `dankcalendar-git` are in the same transaction — an orphan a switch
+    // and `dux-calendar-git` are in the same transaction — an orphan a switch
     // left for `rum autoremove` to find was not a safety property, it was a
     // mess. The other half of the old rule, "never take a shared runtime out",
     // now lives in `uninstall`, which drops anything the incoming shell declares.

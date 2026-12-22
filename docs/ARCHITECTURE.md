@@ -319,7 +319,7 @@ Benturan dua aturan ini di dua arah yang berbeda adalah disengaja:
   **ikut hidup/mati bersama shell**, dengan transisi yang sama seperti unit
   shell-nya sendiri — keluar: `stop` + `disable` + `mask`; masuk: `unmask` +
   `enable` + `start`. DMS mendeklarasikan `dsearch`, unit dari paket
-  `danksearch`; jangan tertukar dengan `companion_systemd_user_units`, yang
+  `dux-search`; jangan tertukar dengan `companion_systemd_user_units`, yang
   hanya di-stop/start dan tidak pernah di-disable/mask karena tidak ada yang
   meng-enable-nya. Yang kedua: argv agen polkit yang harus dijalankan switch
   **sebelum** tahap `pkexec rum remove` — Caelestia dan Ambxst menjawab polkit

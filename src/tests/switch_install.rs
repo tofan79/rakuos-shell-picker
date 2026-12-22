@@ -29,13 +29,15 @@ fn the_logged_command_names_every_package_the_plan_stages() {
         vec![
             "quickshell-git",
             "dms",
-            "dms-cli",
-            "dgop",
-            "danksearch",
-            "dankcalendar-git",
+            "dux-calendar-git",
+            "dux-search",
+            "dux-gop",
             "matugen",
         ]
     );
+    // Niri ships quickshell in its base image, so the runtime stage can be
+    // skipped there; Hyprland has neither and takes quickshell-git.
+    assert_eq!(plan.alternatives, &[("quickshell-git", "quickshell")]);
     // Stage 1 is the runtime alone, so a failure there leaves nothing of dms
     // on the machine.
     assert_eq!(

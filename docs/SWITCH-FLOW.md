@@ -100,10 +100,11 @@ DMS punya `install_plan`, dua tahap. Tiap tahap adalah satu transaksi
 
 | Tahap | Paket |
 |---|---|
-| 1 | `quickshell-git` |
-| 2 | `dms` `dms-cli` `dgop` `danksearch` `dankcalendar-git` `matugen` `khal` |
+| 1 | `quickshell-git` (atau `quickshell` bawaan image) |
+| 2 | `dms` `dux-calendar-git` `dux-search` `dux-gop` `matugen` |
 
-Urutannya aturan, bukan kenyamanan. Runtime (`quickshell-git`) jalan dulu dan
+Urutannya aturan, bukan kenyamanan. Runtime (`quickshell-git`, atau `quickshell`
+yang sudah terpasang di base image Niri) jalan dulu dan
 sendirian karena kecil, karena paling mungkin gagal untuk alasannya sendiri, dan
 karena kalau gagal di situ **belum ada apa-apa dari DMS di mesin** — tidak ada
 yang perlu dibersihkan. Satu transaksi gabungan akan menginstal semua atau
@@ -184,7 +185,7 @@ pilihan cabangnya bukan perkiraan:
 
 > `stop` tidak berhenti di `systemctl stop`. Unit shell-nya di-`disable` lalu
 > di-`mask`, dan unit yang dideklarasikan `autostart_systemd_user_units` — untuk
-> DMS, `dsearch` dari paket `danksearch` — di-`stop`, `disable` dan `mask` juga.
+> DMS, `dsearch` dari paket `dux-search` — di-`stop`, `disable` dan `mask` juga.
 > Dua sumber enablement ditutup oleh ini: `rakuos-niri` menyalakan DMS dan
 > `dsearch` lewat `systemctl --global enable` (`dms.service`
 > `WantedBy=graphical-session.target`, `dsearch.service` `WantedBy=default.target`),
@@ -391,7 +392,7 @@ proses dalam unit ikut mati — dan itu penting di sini, karena DMS menjalankan
 `qs -p /run/user/1000/danklinux-shell/...` yang `comm`-nya `qs`. Pencocokan
 nama biasa tidak akan pernah menemukannya; cgroup-nya yang menemukan.
 
-Bersamaan itu companion **`dcal.service` ikut dihentikan**. `dankcalendar-git`
+Bersamaan itu companion **`dcal.service` ikut dihentikan**. `dux-calendar-git`
 akan dihapus pada langkah 5, jadi membiarkannya hidup berarti meninggalkan unit
 yang menunjuk ke binary yang sudah tidak ada.
 
@@ -494,13 +495,13 @@ Baru sesudah itu:
 Satu tahap, satu transaksi: `pkexec rum remove -y` atas
 
 ```
-dms  dms-cli  dgop  danksearch  dankcalendar-git  matugen  khal  quickshell-git
+dms  dux-calendar-git  dux-search  dux-gop  matugen  quickshell-git
 ```
 
 Lima hal yang membuat daftar ini berbentuk begitu:
 
 - **`quickshell-git` ikut, dengan guard.** DMS yang menginstalnya, dan setelah
-  `dms` + `dankcalendar-git` berada di transaksi yang sama tidak ada lagi yang
+  `dms` + `dux-calendar-git` berada di transaksi yang sama tidak ada lagi yang
   memintanya — itu verified langsung: `rum remove --dry-run` atas tujuh paket
   pertama membuang 7 dan menyisakan `quickshell-git` sebagai yatim 6,3 MiB yang
   hanya `rum autoremove` akan temukan. Tapi runtime itu dipakai shell lain, dan

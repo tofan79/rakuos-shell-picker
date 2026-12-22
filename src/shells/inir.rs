@@ -340,6 +340,7 @@ pub const IDENTITY: Identity = Identity {
         // One stage: see the module comment for why the runtime is not a stage
         // of its own here as it is for the other quickshell shells.
         stages: &[PACKAGES],
+        alternatives: &[],
         program: "pkexec",
         // `--refresh` because a cached copy of the metadata is only known to be
         // young, not known to be current. See `switch::install`.
